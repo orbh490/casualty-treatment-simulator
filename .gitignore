@@ -1,0 +1,16 @@
+# Build output - regenerate with build-jar.ps1 / Eclipse
+bin/
+bin_check/
+bin_release/
+bin_test/
+*.class
+MedicalSim3D.jar
+manifest.txt
+app-icon.ico
+
+# JVM crash/replay artifacts
+hs_err_pid*.log
+replay_pid*.log
+
+# Eclipse personal settings (keep .classpath/.project - useful for re-importing)
+.settings/

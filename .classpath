@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<classpath>
+	<classpathentry kind="con" path="org.eclipse.jdt.launching.JRE_CONTAINER/org.eclipse.jdt.internal.debug.ui.launcher.StandardVMType/JavaSE-25">
+		<attributes>
+			<attribute name="module" value="true"/>
+		</attributes>
+	</classpathentry>
+	<classpathentry kind="src" path="src"/>
+	<classpathentry kind="src" path="test"/>
+	<classpathentry kind="lib" path="C:/Users/Or_Ben_Hamo/eclipse-workspace/Med-Project/lib/jme3-core-3.9.0-stable.jar"/>
+	<classpathentry kind="lib" path="C:/Users/Or_Ben_Hamo/eclipse-workspace/Med-Project/lib/jme3-desktop-3.9.0-stable.jar"/>
+	<classpathentry kind="lib" path="C:/Users/Or_Ben_Hamo/eclipse-workspace/Med-Project/lib/jme3-lwjgl3-3.9.0-stable.jar"/>
+	<classpathentry kind="lib" path="C:/Users/Or_Ben_Hamo/eclipse-workspace/Med-Project/lib/lwjgl-3.4.2.jar"/>
+	<classpathentry kind="lib" path="C:/Users/Or_Ben_Hamo/eclipse-workspace/Med-Project/lib/lwjgl-glfw-3.4.2.jar"/>
+	<classpathentry kind="lib" path="C:/Users/Or_Ben_Hamo/eclipse-workspace/Med-Project/lib/lwjgl-opengl-3.4.2.jar"/>
+	<classpathentry kind="lib" path="C:/Users/Or_Ben_Hamo/eclipse-workspace/Med-Project/lib/lwjgl-3.4.2-natives-windows.jar"/>
+	<classpathentry kind="lib" path="C:/Users/Or_Ben_Hamo/eclipse-workspace/Med-Project/lib/lwjgl-glfw-3.4.2-natives-windows.jar"/>
+	<classpathentry kind="lib" path="C:/Users/Or_Ben_Hamo/eclipse-workspace/Med-Project/lib/lwjgl-opengl-3.4.2-natives-windows.jar"/>
+	<classpathentry kind="lib" path="C:/Users/Or_Ben_Hamo/eclipse-workspace/Med-Project/lib/gson-2.14.0.jar"/>
+	<classpathentry kind="lib" path="C:/Users/Or_Ben_Hamo/eclipse-workspace/Med-Project/lib/lemur-1.16.0.jar"/>
+	<classpathentry kind="lib" path="C:/Users/Or_Ben_Hamo/eclipse-workspace/Med-Project/lib/slf4j-api-2.0.18.jar"/>
+	<classpathentry kind="lib" path="C:/Users/Or_Ben_Hamo/eclipse-workspace/Med-Project/lib/slf4j-simple-2.0.18.jar"/>
+	<classpathentry kind="lib" path="C:/Users/Or_Ben_Hamo/eclipse-workspace/Med-Project/lib/guava-33.7.1-jre.jar"/>
+	<classpathentry kind="lib" path="C:/Users/Or_Ben_Hamo/eclipse-workspace/Med-Project/lib/groovy-all-2.4.21.jar"/>
+	<classpathentry kind="lib" path="C:/Users/Or_Ben_Hamo/eclipse-workspace/Med-Project/lib-test/junit-platform-console-standalone.jar"/>
+	<classpathentry kind="output" path="bin"/>
+</classpath>
