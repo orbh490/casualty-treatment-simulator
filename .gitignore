@@ -14,3 +14,6 @@ replay_pid*.log
 
 # Eclipse personal settings (keep .classpath/.project - useful for re-importing)
 .settings/
+
+# Local-only medical protocol reference material - not for the public repo
+Protocols/
