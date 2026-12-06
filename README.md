@@ -2,6 +2,18 @@
 
 A 3D simulator for training combat medics to treat casualties in the field, including mass-casualty incidents (MCI). The medic moves through the scene in first person, approaches casualties, checks vital signs, assigns a triage category and reports in free text what they are doing. An AI model (Google Gemini) interprets the report, decides how the treatment affected the casualty and deducts equipment from the medic's kit. At the end of the exercise, the AI writes a professional debrief (in Hebrew).
 
+![Casualty in the 3D scene, first-person view with the drone mini-map](docs/screenshots/casualty-scene.png)
+
+## Screenshots
+
+| Scenario selection | Treatment and triage report |
+|---|---|
+| ![Main menu](docs/screenshots/main-menu.png) | ![Treatment report dialog](docs/screenshots/treatment-report.png) |
+
+| AI debrief at the end of the exercise |
+|---|
+| ![AI debrief window](docs/screenshots/ai-debrief.png) |
+
 ## How an exercise works
 
 1. **Main menu** – choose a scenario: MCI (3 casualties), single casualty, or a custom count (1–12).
@@ -69,6 +81,7 @@ The large files in `Models/` are stored with Git LFS, so run `git lfs install` b
 
 - Text in the 3D view is in English because the engine's font does not support Hebrew. The Swing windows and the debrief are in Hebrew.
 - This is a learning tool, not a substitute for certified medical training.
+- The medical protocol reference files used during development are kept out of this repository on purpose. The simulator runs without them.
 
 ## License
 
