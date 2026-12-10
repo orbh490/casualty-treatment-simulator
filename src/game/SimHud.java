@@ -145,6 +145,10 @@ public class SimHud {
 	}
 
 	/** מציג את פס הטעינה של הטיפול ומאפס אותו לתחילת הטעינה. */
+	public boolean isTreatmentActive() {
+		return treatmentActive;
+	}
+
 	public void startTreatmentProgress() {
 		treatmentActive = true;
 		treatmentElapsedSinceKnown = 0f;

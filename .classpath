@@ -10,6 +10,9 @@
 	<classpathentry kind="lib" path="lib/jme3-core-3.9.0-stable.jar"/>
 	<classpathentry kind="lib" path="lib/jme3-desktop-3.9.0-stable.jar"/>
 	<classpathentry kind="lib" path="lib/jme3-lwjgl3-3.9.0-stable.jar"/>
+	<classpathentry kind="lib" path="lib/jme3-plugins-3.9.0-stable.jar"/>
+	<classpathentry kind="lib" path="lib/jme3-plugins-json-3.9.0-stable.jar"/>
+	<classpathentry kind="lib" path="lib/jme3-plugins-json-gson-3.9.0-stable.jar"/>
 	<classpathentry kind="lib" path="lib/lwjgl-3.4.2.jar"/>
 	<classpathentry kind="lib" path="lib/lwjgl-glfw-3.4.2.jar"/>
 	<classpathentry kind="lib" path="lib/lwjgl-opengl-3.4.2.jar"/>

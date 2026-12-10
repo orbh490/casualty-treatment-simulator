@@ -5,17 +5,21 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
 
+import com.jme3.anim.AnimComposer;
 import com.jme3.asset.AssetManager;
+import com.jme3.asset.TextureKey;
 import com.jme3.material.Material;
 import com.jme3.material.RenderState;
 import com.jme3.math.ColorRGBA;
 import com.jme3.math.FastMath;
+import com.jme3.math.Vector3f;
 import com.jme3.scene.Geometry;
 import com.jme3.scene.Node;
 import com.jme3.scene.Spatial;
 import com.jme3.scene.control.BillboardControl;
 import com.jme3.scene.shape.Quad;
 import com.jme3.texture.Texture;
+import com.jme3.util.mikktspace.MikktspaceTangentGenerator;
 
 import model.Patient;
 
@@ -24,6 +28,12 @@ import model.Patient;
  * דם), ועל עדכונם - אנימציית נשימה כל frame, והידרדרות/ויזואל כל שנייה.
  */
 public class PatientRegistry {
+	/**
+	 * כמה (מ') הפצוע שוקע בחול. נמדד: בכל האנימציות (נשימה, כאב, מוות) הנקודה הנמוכה
+	 * בגוף נמצאת בטווח של 2 ס"מ מגובה 0, אז שקיעה קטנה קבועה מספיקה לכולן. (חישוב
+	 * גובה לכל frame דרש עיבוד שלד במעבד, וזה האט את המשחק מאוד.)
+	 */
+	private static final float GROUND_SINK = -0.05f;
 
 	private static final String[] INJURY_DESCRIPTIONS = { "Gunshot wound to the abdomen", "Gunshot wound to the chest",
 			"Shrapnel wound to the leg", "Second-degree burns to the limbs", "Open fracture of the femur",
@@ -38,10 +48,13 @@ public class PatientRegistry {
 	private final Random random = new Random();
 
 	private final Map<String, Patient> patientsArea = new HashMap<>();
-	private final Map<String, Geometry> bloodPools = new HashMap<>();
+	private final Map<String, BloodPool> bloodPools = new HashMap<>();
 	private final Map<String, Geometry> triageTags = new HashMap<>();
 
 	private float totalTime = 0;
+	private Spatial patientTemplate;
+	private final Map<String, AnimComposer> composers = new HashMap<>();
+	private final Map<String, String> currentAnim = new HashMap<>();
 
 	public PatientRegistry(AssetManager assetManager, Node rootNode) {
 		this.assetManager = assetManager;
@@ -87,16 +100,19 @@ public class PatientRegistry {
 
 	public void spawnPatient(String id, float x, float z, int priority, int hr, String bp, boolean bleeding,
 			String injuryDescription) {
-		Spatial patientModel = assetManager.loadModel("base.obj");
+		Spatial patientModel = patientTemplate().deepClone(); // לכל פצוע שלד ואנימציה משלו
 		patientModel.setName(id);
 		patientModel.setUserData("PatientID", id);
-
-		Material modelMat = new Material(assetManager, "Common/MatDefs/Misc/Unshaded.j3md");
-		Texture tex = assetManager.loadTexture("base.png");
-		modelMat.setTexture("ColorMap", tex);
-		patientModel.setMaterial(modelMat);
-		patientModel.setLocalTranslation(x, 0, z);
+		patientModel.setLocalTranslation(x, GROUND_SINK, z);
 		rootNode.attachChild(patientModel);
+		AnimComposer composer = findComposer(patientModel);
+		if (composer != null) {
+			composers.put(id, composer);
+			// מתחילים בנקודה אקראית במחזור כדי שהפצועים לא ינשמו בסנכרון
+			composer.setCurrentAction("Breathe");
+			composer.setTime(AnimComposer.DEFAULT_LAYER, random.nextDouble() * 2.0);
+			currentAnim.put(id, "Breathe");
+		}
 
 		// --- סמן טריאז' טקטי (Billboard) ---
 		Quad tagShape = new Quad(0.15f, 0.15f);
@@ -118,18 +134,50 @@ public class PatientRegistry {
 
 		patientsArea.put(id, new Patient(id, hr, bp, bleeding, priority, injuryDescription));
 
-		// --- כתם דם ---
-		Quad bloodShape = new Quad(1f, 1f);
-		Geometry bloodPool = new Geometry(id + "_Blood", bloodShape);
-		Material bloodMat = new Material(assetManager, "Common/MatDefs/Misc/Unshaded.j3md");
-		bloodMat.setColor("Color", new ColorRGBA(0.4f, 0.0f, 0.0f, 0.85f));
-		bloodMat.getAdditionalRenderState().setBlendMode(RenderState.BlendMode.Alpha);
-		bloodPool.setMaterial(bloodMat);
-		bloodPool.rotate(-FastMath.HALF_PI, 0, 0);
-		bloodPool.setLocalTranslation(x - 0.5f, 0.01f, z + 0.5f);
-		bloodPool.setLocalScale(0.1f);
-		rootNode.attachChild(bloodPool);
-		bloodPools.put(id, bloodPool);
+		// --- שלולית דם: מתחת לגו ולירכיים, מתפשטת כל עוד הפצוע מדמם (ר' BloodPool) ---
+		bloodPools.put(id, new BloodPool(assetManager, rootNode, id, x + 0.45f, z + 0.35f, bleeding));
+	}
+
+	/**
+	 * מודל הפצוע נטען פעם אחת ומשוכפל לכל פצוע. זו גרסה מוקטנת (40 אלף פאות) של
+	 * המודל המקורי, עם שלד של 17 עצמות שנבנה ב-Blender ושלוש אנימציות: Breathe,
+	 * Pain ו-Death. החומר הוא PBR מלא (צבע, מפת עומק, חספוס ומתכתיות), כך
+	 * שהדמות מגיבה לתאורה במקום להיראות שטוחה.
+	 * מקור: 3D/solider/rigged/soldier_rigged.blend (וגם הסקריפט build.py שבנה אותו).
+	 */
+	private Spatial patientTemplate() {
+		if (patientTemplate == null) {
+			Spatial model = assetManager.loadModel("soldier/soldier_rigged.glb");
+
+			Material mat = new Material(assetManager, "Common/MatDefs/Light/PBRLighting.j3md");
+			mat.setTexture("BaseColorMap", gltfTexture("soldier/texture_diffuse.png"));
+			mat.setTexture("NormalMap", gltfTexture("soldier/texture_normal.png"));
+			mat.setFloat("NormalType", 1.0f); // מפת normal בסגנון OpenGL (כמו ב-Meshy/glTF)
+			mat.setTexture("RoughnessMap", gltfTexture("soldier/texture_roughness.png"));
+			mat.setFloat("Roughness", 1.0f);
+			mat.setTexture("MetallicMap", gltfTexture("soldier/texture_metallic.png"));
+			mat.setFloat("Metallic", 1.0f);
+			model.setMaterial(mat);
+
+			MikktspaceTangentGenerator.generate(model); // נדרש למפת ה-normal (יוצר גם עותק למצב המנוחה של השלד)
+			patientTemplate = model;
+		}
+		return patientTemplate;
+	}
+
+	/** ב-glTF ציר ה-V של הטקסטורה הפוך מ-OBJ, ולכן טוענים בלי היפוך. */
+	private Texture gltfTexture(String path) {
+		return assetManager.loadTexture(new TextureKey(path, false));
+	}
+
+	private static AnimComposer findComposer(Spatial model) {
+		AnimComposer[] found = new AnimComposer[1];
+		model.depthFirstTraversal(sp -> {
+			if (found[0] == null && sp.getControl(AnimComposer.class) != null) {
+				found[0] = sp.getControl(AnimComposer.class);
+			}
+		});
+		return found[0];
 	}
 
 	public Patient get(String id) {
@@ -150,13 +198,14 @@ public class PatientRegistry {
 		if (patientModel != null) {
 			rootNode.detachChild(patientModel);
 		}
+		composers.remove(id);
 		Geometry tag = triageTags.remove(id);
 		if (tag != null) {
 			rootNode.detachChild(tag);
 		}
-		Geometry blood = bloodPools.remove(id);
+		BloodPool blood = bloodPools.remove(id);
 		if (blood != null) {
-			rootNode.detachChild(blood);
+			blood.remove();
 		}
 	}
 
@@ -165,22 +214,38 @@ public class PatientRegistry {
 		return patientsArea.values().stream().allMatch(p -> p.isDead() || p.isEvacuated());
 	}
 
-	/** אנימציית נשימה - רצה כל frame */
+	/**
+	 * בוחר כל frame את האנימציה שמתאימה למצב הפצוע: מוות (פעם אחת, ונשאר בתנוחה
+	 * האחרונה), כאב (מדמם או דופק מעל 120), או נשימה. מהירות הנשימה תלויה בדופק.
+	 */
 	public void updateBreathing(float tpf) {
 		totalTime += tpf;
 		for (Patient p : patientsArea.values()) {
-			Spatial patientModel = rootNode.getChild(p.getId());
-			if (patientModel == null)
+			AnimComposer composer = composers.get(p.getId());
+			if (composer == null)
 				continue;
 
-			if (!p.isDead()) {
-				float breathSpeed = p.getHeartRate() / 60f;
-				float scaleY = 1.0f + (FastMath.sin(totalTime * FastMath.PI * breathSpeed) * 0.04f);
-				float scaleZ = 1.0f + (FastMath.sin(totalTime * FastMath.PI * breathSpeed) * 0.02f);
-				patientModel.setLocalScale(1.0f, scaleY, scaleZ);
-			} else {
-				patientModel.setLocalScale(1.0f, 1.0f, 1.0f);
+			String wanted;
+			if (p.isDead())
+				wanted = "Death";
+			else if (p.getIsBleeding() || p.getHeartRate() >= 120)
+				wanted = "Pain";
+			else
+				wanted = "Breathe";
+
+			if (!wanted.equals(currentAnim.get(p.getId()))) {
+				composer.setCurrentAction(wanted);
+				composer.getLayer(AnimComposer.DEFAULT_LAYER).setLooping(!wanted.equals("Death"));
+				currentAnim.put(p.getId(), wanted);
 			}
+			if (wanted.equals("Breathe")) {
+				composer.setGlobalSpeed(FastMath.clamp(p.getHeartRate() / 75f, 0.6f, 2.0f));
+			} else {
+				composer.setGlobalSpeed(1f);
+			}
+		}
+		for (BloodPool pool : bloodPools.values()) {
+			pool.update(tpf);
 		}
 	}
 
@@ -189,11 +254,9 @@ public class PatientRegistry {
 		for (Patient p : patientsArea.values()) {
 			p.updateCondition(1);
 
-			if (p.getIsBleeding()) {
-				Geometry blood = bloodPools.get(p.getId());
-				if (blood != null && blood.getLocalScale().x < 4.0f) {
-					blood.scale(1.05f);
-				}
+			BloodPool pool = bloodPools.get(p.getId());
+			if (pool != null) {
+				pool.tick(p.getIsBleeding() && !p.isDead());
 			}
 
 			Geometry tag = triageTags.get(p.getId());

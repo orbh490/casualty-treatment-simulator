@@ -98,10 +98,14 @@ public class TreatmentDialog extends JDialog {
 		group.add(yellowButton);
 		group.add(greenButton);
 
-		switch (patient.getTriagePriority()) {
-			case 1 -> redButton.setSelected(true);
-			case 2 -> yellowButton.setSelected(true);
-			default -> greenButton.setSelected(true);
+		// מסמנים מראש רק סיווג שהחובש כבר בחר - אחרת שום כפתור לא מסומן, כדי שאישור
+		// של טיפול בלבד לא ייחשב כסיווג (ולא יקפיץ את תג הטריאז' מעל הפצוע)
+		if (patient.isTriageLocked()) {
+			switch (patient.getTriagePriority()) {
+				case 1 -> redButton.setSelected(true);
+				case 2 -> yellowButton.setSelected(true);
+				default -> greenButton.setSelected(true);
+			}
 		}
 
 		triagePanel.add(redButton);
@@ -159,16 +163,20 @@ public class TreatmentDialog extends JDialog {
 
 	/** מציג את הדיאלוג (חוסם עד לסגירה) ומחזיר האם המשתמש אישר (ולא ביטל/סגר). */
 	public boolean showDialog() {
+		toFront();
 		setVisible(true);
 		return confirmed;
 	}
 
+	/** הסיווג שנבחר, או 0 אם החובש לא בחר צבע. */
 	public int getSelectedTriage() {
 		if (redButton.isSelected())
 			return RED;
 		if (yellowButton.isSelected())
 			return YELLOW;
-		return GREEN;
+		if (greenButton.isSelected())
+			return GREEN;
+		return 0;
 	}
 
 	public String getTreatmentText() {

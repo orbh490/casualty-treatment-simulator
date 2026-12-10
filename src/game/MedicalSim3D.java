@@ -66,14 +66,15 @@ public class MedicalSim3D extends SimpleApplication {
 		// מציגים מסך בחירת תרחיש לפני שהסימולציה בפועל מתחילה - העכבר נשאר חופשי
 		// ללחיצה על כפתורים, ותנועת המצלמה כבויה כדי שלא תסתובב בזמן לחיצה
 		flyCam.setEnabled(false);
-		mainMenuScreen = new MainMenuScreen(assetManager, guiNode, settings.getWidth(), settings.getHeight(), guiFont,
+		mainMenuScreen = new MainMenuScreen(assetManager, guiNode, settings.getWidth(), settings.getHeight(),
 				this::startSimulation);
 		mainMenuScreen.show();
 	}
 
 	/** נקרא בלחיצה על "התחל סימולציה" - בונה את הסימולציה בפועל עם מספר הפצועים שנבחר. */
-	private void startSimulation(int patientCount) {
+	private void startSimulation(int patientCount, Arena.Preset arena) {
 		mainMenuScreen.hide();
+		sceneEnvironment.buildArena(arena);
 		flyCam.setEnabled(true);
 
 		// ה-HUD כאן הוא תצוגה בלבד (בלי כפתורים לחיצים) - מכבים את ניהול העכבר של
@@ -83,6 +84,7 @@ public class MedicalSim3D extends SimpleApplication {
 
 		patientRegistry = new PatientRegistry(assetManager, rootNode);
 		patientRegistry.spawnRandomPatients(patientCount);
+		sceneEnvironment.applyAtmosphere();
 
 		hud = new SimHud(assetManager, guiNode, guiFont, settings.getWidth(), settings.getHeight());
 		hud.init();
@@ -101,7 +103,8 @@ public class MedicalSim3D extends SimpleApplication {
 		}
 
 		patientRegistry.updateBreathing(tpf);
-		sceneEnvironment.updatePlayerRig();
+		sceneEnvironment.updatePlayerRig(tpf);
+		sceneEnvironment.setHandsTreating(hud.isTreatmentActive());
 		hud.update(tpf);
 
 		timeTimer += tpf;

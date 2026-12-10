@@ -1,6 +1,8 @@
 package game;
 
 import com.jme3.asset.AssetManager;
+import com.jme3.material.RenderState.BlendMode;
+import com.jme3.math.ColorRGBA;
 import com.jme3.math.FastMath;
 import com.jme3.scene.Node;
 import com.jme3.ui.Picture;
@@ -38,6 +40,26 @@ public class BackgroundFlipbook {
 		guiNode.detachChild(picture);
 	}
 
+	/** שקיפות (0..1) - למעבר הדרגתי בין רקעים. */
+	public void setAlpha(float alpha) {
+		picture.getMaterial().getAdditionalRenderState().setBlendMode(BlendMode.Alpha);
+		picture.getMaterial().setColor("Color", new ColorRGBA(1f, 1f, 1f, alpha));
+	}
+
+	/** ממשיך את תנועת הזום/פאן מאותה נקודה כמו רקע קודם, כדי שלא תהיה קפיצה. */
+	public void setTime(float time) {
+		this.time = time;
+	}
+
+	public float getTime() {
+		return time;
+	}
+
+	/** סדר ציור בשכבת ה-GUI (z גבוה = מעל). */
+	public void setDepth(float z) {
+		picture.setLocalTranslation(picture.getLocalTranslation().x, picture.getLocalTranslation().y, z);
+	}
+
 	public void update(float tpf) {
 		time += tpf;
 		float zoom = 1.06f + 0.06f * FastMath.sin(time * 0.12f);
@@ -53,6 +75,6 @@ public class BackgroundFlipbook {
 		float y = -(height - screenHeight) / 2f + panY * screenHeight;
 		picture.setWidth(width);
 		picture.setHeight(height);
-		picture.setPosition(x, y);
+		picture.setLocalTranslation(x, y, picture.getLocalTranslation().z);
 	}
 }
