@@ -53,6 +53,7 @@ public class PatientRegistry {
 
 	private float totalTime = 0;
 	private Spatial patientTemplate;
+	private CasualtyAppearance appearance;
 	private final Map<String, AnimComposer> composers = new HashMap<>();
 	private final Map<String, String> currentAnim = new HashMap<>();
 
@@ -104,6 +105,8 @@ public class PatientRegistry {
 		patientModel.setName(id);
 		patientModel.setUserData("PatientID", id);
 		patientModel.setLocalTranslation(x, GROUND_SINK, z);
+		// הפציעה נראית על הגוף, ולכל פצוע גוון עור, מבנה גוף ותנוחה משלו
+		Vector3f wound = appearance.apply(patientModel, injuryDescription, bleeding, random);
 		rootNode.attachChild(patientModel);
 		AnimComposer composer = findComposer(patientModel);
 		if (composer != null) {
@@ -134,8 +137,8 @@ public class PatientRegistry {
 
 		patientsArea.put(id, new Patient(id, hr, bp, bleeding, priority, injuryDescription));
 
-		// --- שלולית דם: מתחת לגו ולירכיים, מתפשטת כל עוד הפצוע מדמם (ר' BloodPool) ---
-		bloodPools.put(id, new BloodPool(assetManager, rootNode, id, x + 0.45f, z + 0.35f, bleeding));
+		// --- שלולית דם: מתחת לפצע, מתפשטת כל עוד הפצוע מדמם (ר' BloodPool) ---
+		bloodPools.put(id, new BloodPool(assetManager, rootNode, id, wound.x, wound.z, bleeding));
 	}
 
 	/**
@@ -161,6 +164,7 @@ public class PatientRegistry {
 
 			MikktspaceTangentGenerator.generate(model); // נדרש למפת ה-normal (יוצר גם עותק למצב המנוחה של השלד)
 			patientTemplate = model;
+			appearance = new CasualtyAppearance(assetManager, model);
 		}
 		return patientTemplate;
 	}
