@@ -1,7 +1,5 @@
 package game;
 
-import com.jme3.collision.CollisionResult;
-import com.jme3.collision.CollisionResults;
 import com.jme3.input.InputManager;
 import com.jme3.input.KeyInput;
 import com.jme3.input.MouseInput;
@@ -65,17 +63,10 @@ public class SimInputController implements ActionListener {
 			return;
 		}
 
+		// בוחרים פצוע לפי "תיבת בחירה" שצמודה לגוף השוכב: הרשת עצמה מונפשת בכרטיס
+		// הגרפי, ובשביל המעבד היא עדיין עומדת בתנוחת המנוחה, כך שקרן לא פוגעת בה.
 		Ray ray = new Ray(cam.getLocation(), cam.getDirection());
-		CollisionResults results = new CollisionResults();
-		rootNode.collideWith(ray, results);
-
-		if (results.size() == 0) {
-			return;
-		}
-
-		CollisionResult closest = results.getClosestCollision();
-		Spatial hitSpatial = closest.getGeometry();
-		String patientId = patientRegistry.resolvePatientId(hitSpatial);
+		String patientId = patientRegistry.pick(ray);
 
 		if (patientId == null || !patientRegistry.contains(patientId)) {
 			sim.clearPatientDisplay();

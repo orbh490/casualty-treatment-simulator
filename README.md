@@ -96,3 +96,13 @@ You can also import the project into Eclipse (`.project` and `.classpath` are in
 ## License
 
 MIT – Or Ben Hamo
+
+### Third-party assets
+
+The casualty characters are built with [MPFB](https://static.makehumancommunity.org/mpfb.html) (MakeHuman). These clothing assets from the MakeHuman community are used under CC-BY:
+
+- Tactical vest (`mindfront_tactical_vest_male`) by Mindfront – http://www.makehumancommunity.org/node/848
+- KZ45 helmet (`mindfront_helmet_kz45`) by Mindfront – http://www.makehumancommunity.org/node/1310
+- Untucked shirt (`elvs_male_shirt_untucked_bd1`) by Elvaerwyn – http://www.makehumancommunity.org/node/1800
+
+The base body, skin, cargo pants (Cortu) and ankle boots (MargaretToigo) are CC0. The vest, helmet and shirt are recoloured to olive green.
