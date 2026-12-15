@@ -73,7 +73,7 @@ public class MainMenuScreen implements GuiPointer.Target {
 			int screenHeight, boolean aiEnabled, BiConsumer<Integer, Arena.Preset> onStart) {
 		this.assetManager = assetManager;
 		this.guiNode = guiNode;
-		this.pointer = input == null ? null : new GuiPointer(input);
+		this.pointer = new GuiPointer(input);
 		this.screenWidth = screenWidth;
 		this.screenHeight = screenHeight;
 		this.aiEnabled = aiEnabled;
@@ -85,16 +85,6 @@ public class MainMenuScreen implements GuiPointer.Target {
 				System.out.println("[UI] arena thumbnail missing: " + backgroundFor(p));
 			}
 		}
-	}
-
-	/**
-	 * בנאי זמני לתאימות עם החיווט הישן ב-MedicalSim3D: בלי InputManager העכבר מגיע
-	 * דרך Lemur (בלי Enter), וה-AI מוצג כמחובר. יוסר אחרי שהחיווט יעבור לבנאי המלא.
-	 */
-	@Deprecated
-	public MainMenuScreen(AssetManager assetManager, Node guiNode, int screenWidth, int screenHeight,
-			BiConsumer<Integer, Arena.Preset> onStart) {
-		this(assetManager, guiNode, null, screenWidth, screenHeight, true, onStart);
 	}
 
 	public void show() {
@@ -110,37 +100,8 @@ public class MainMenuScreen implements GuiPointer.Target {
 		keys.attachTo(root);
 		layout();
 		guiNode.attachChild(root);
-		if (pointer != null) {
-			pointer.add(this);
-		} else {
-			lemurBridge();
-		}
+		pointer.add(this);
 		shown = true;
-	}
-
-	private void lemurBridge() {
-		com.simsilica.lemur.event.MouseEventControl.addListenersToSpatial(panel.spatial(),
-				new com.simsilica.lemur.event.DefaultMouseListener() {
-					@Override
-					protected void click(com.jme3.input.event.MouseButtonEvent e, com.jme3.scene.Spatial t,
-							com.jme3.scene.Spatial c) {
-						clicked(e.getX(), e.getY());
-					}
-
-					@Override
-					public void mouseMoved(com.jme3.input.event.MouseMotionEvent e, com.jme3.scene.Spatial t,
-							com.jme3.scene.Spatial c) {
-						moved(e.getX(), e.getY());
-					}
-
-					@Override
-					public void mouseExited(com.jme3.input.event.MouseMotionEvent e, com.jme3.scene.Spatial t,
-							com.jme3.scene.Spatial c) {
-						if (panel.hot.clearHover()) {
-							panel.redraw();
-						}
-					}
-				});
 	}
 
 	/** מיקום לפי השפה: הלוח בצד ההתחלה (ימין בעברית), המקשים בצד השני. */
@@ -201,6 +162,7 @@ public class MainMenuScreen implements GuiPointer.Target {
 			return;
 		}
 		I18n.setLang(l);
+		network.AiTreatmentService.setLanguage(l);
 		layout();
 	}
 
@@ -567,9 +529,7 @@ public class MainMenuScreen implements GuiPointer.Target {
 
 	public void hide() {
 		shown = false;
-		if (pointer != null) {
-			pointer.remove(this);
-		}
+		pointer.remove(this);
 		guiNode.detachChild(root);
 		background.detachFrom(guiNode);
 		if (fadingIn != null) {
