@@ -35,8 +35,19 @@ public class MedicalSim3D extends SimpleApplication {
 	private MainMenuScreen mainMenuScreen;
 	private SimHud hud;
 	private BitmapFont guiFont;
-	private final MedicalInventory inventory = new MedicalInventory();
-	private final SimulationLog simulationLog = new SimulationLog();
+	private MedicalInventory inventory = new MedicalInventory();
+	private SimulationLog simulationLog = new SimulationLog();
+	private SimInputController inputController;
+
+	/** B7: מספר התרגיל הנוכחי. תשובת AI שמגיעה אחרי "תרגיל חדש" שייכת לתרגיל קודם ונזרקת. */
+	private int runId = 0;
+	/** B7: מה שהיה בסצנה לפני בניית הזירה - הכול מעבר לזה נמחק בחזרה לתפריט. */
+	private SceneSnapshot beforeArena;
+
+	private record SceneSnapshot(Set<com.jme3.scene.Spatial> root, Set<com.jme3.scene.Spatial> gui,
+			Set<com.jme3.light.Light> lights, List<com.jme3.post.SceneProcessor> processors,
+			com.jme3.math.ColorRGBA background, com.jme3.renderer.queue.RenderQueue.ShadowMode shadowMode) {
+	}
 
 	private Patient currentViewedPatient;
 
@@ -110,6 +121,10 @@ public class MedicalSim3D extends SimpleApplication {
 	 */
 	private void startSimulation(int patientCount, Arena.Preset arena) {
 		mainMenuScreen.hide();
+		beforeArena = new SceneSnapshot(new HashSet<>(rootNode.getChildren()), new HashSet<>(guiNode.getChildren()),
+				lightsOf(rootNode),
+				new ArrayList<>(viewPort.getProcessors()), viewPort.getBackgroundColor().clone(),
+				rootNode.getShadowMode());
 		pendingBuild = new java.util.ArrayDeque<>();
 		step(DeployStage.ARENA, () -> {
 			sceneEnvironment.buildArena(arena);
@@ -132,8 +147,7 @@ public class MedicalSim3D extends SimpleApplication {
 			hud.init();
 		});
 		step(DeployStage.CONTROLS, () -> {
-			SimInputController inputController = new SimInputController(inputManager, cam, rootNode,
-					patientRegistry, this);
+			inputController = new SimInputController(inputManager, cam, rootNode, patientRegistry, this);
 			inputController.registerMappings();
 		});
 		// הפריים הנוכחי רק מציג את מסך הטעינה עם השלב הראשון; הבנייה מתחילה בפריים הבא.
@@ -239,6 +253,7 @@ public class MedicalSim3D extends SimpleApplication {
 
 	void sendTreatmentToAI(String patientId, String treatment) {
 		Patient currentPatient = patientRegistry.get(patientId);
+		int run = runId;
 		hud.startTreatmentProgress();
 
 		AiTreatmentService.processTreatment(currentPatient, treatment, inventory,
@@ -246,6 +261,9 @@ public class MedicalSim3D extends SimpleApplication {
 				(outcome) -> {
 					// החלק הזה מתבצע רק אחרי שה-AI ענה, וחייב לרוץ על התהליך של המנוע הגרפי
 					enqueue(() -> {
+						if (run != runId) {
+							return; // התשובה הגיעה אחרי "תרגיל חדש" - שייכת לתרגיל שכבר נמחק
+						}
 						hud.hideTreatmentProgress();
 						currentPatient.applyAiOutcome(outcome);
 
@@ -281,6 +299,79 @@ public class MedicalSim3D extends SimpleApplication {
 
 		// סוגרים את חלון הסימולטור כדי שלא יישאר תקוע מאחורי חלון התחקיר
 		stop();
+	}
+
+	/**
+	 * B7: "תרגיל חדש" - מוחק את הזירה, הפצועים, ה-HUD והקלט, מאפס את המלאי, היומן,
+	 * השעון ומעקב המוות, ומציג תפריט ראשי חדש. בטוח לקריאה מכל תהליך (גם מחלון
+	 * התחקיר ב-Swing): העבודה עצמה רצה על התהליך של המנוע.
+	 */
+	public void backToMenu() {
+		enqueue(this::resetToMenu);
+	}
+
+	private static Set<com.jme3.light.Light> lightsOf(com.jme3.scene.Node node) {
+		Set<com.jme3.light.Light> out = new HashSet<>();
+		node.getLocalLightList().forEach(out::add);
+		return out;
+	}
+
+	private void resetToMenu() {
+		runId++;
+		pendingBuild = null;
+		if (inputController != null) {
+			for (String m : new String[] { "Interact", "Treat", "OpenInventory", "EndSim" }) {
+				if (inputManager.hasMapping(m)) {
+					inputManager.deleteMapping(m);
+				}
+			}
+			inputManager.removeListener(inputController);
+			inputController = null;
+		}
+		if (beforeArena != null) {
+			for (com.jme3.scene.Spatial sp : new ArrayList<>(rootNode.getChildren())) {
+				if (!beforeArena.root().contains(sp)) {
+					sp.removeFromParent();
+				}
+			}
+			for (com.jme3.scene.Spatial sp : new ArrayList<>(guiNode.getChildren())) {
+				if (!beforeArena.gui().contains(sp)) {
+					sp.removeFromParent();
+				}
+			}
+			for (com.jme3.light.Light l : rootNode.getLocalLightList().clone()) {
+				if (!beforeArena.lights().contains(l)) {
+					rootNode.removeLight(l);
+				}
+			}
+			for (com.jme3.post.SceneProcessor sp : new ArrayList<>(viewPort.getProcessors())) {
+				if (!beforeArena.processors().contains(sp)) {
+					viewPort.removeProcessor(sp);
+				}
+			}
+			viewPort.setBackgroundColor(beforeArena.background());
+			rootNode.setShadowMode(beforeArena.shadowMode());
+			beforeArena = null;
+		}
+		patientRegistry = null;
+		hud = null;
+		currentViewedPatient = null;
+		scenario = null;
+		inventory = new MedicalInventory();
+		simulationLog = new SimulationLog();
+		loggedDeaths.clear();
+		totalSecondsElapsed = 0;
+		timeTimer = 0;
+
+		cam.setLocation(new com.jme3.math.Vector3f(0, 2f, 0));
+		cam.lookAt(new com.jme3.math.Vector3f(0, 0, 6f), com.jme3.math.Vector3f.UNIT_Y);
+		flyCam.setEnabled(false);
+		GuiGlobals.getInstance().setCursorEventsEnabled(true);
+		inputManager.setCursorVisible(true);
+
+		mainMenuScreen = new MainMenuScreen(assetManager, guiNode, settings.getWidth(), settings.getHeight(),
+				this::startSimulation);
+		mainMenuScreen.show();
 	}
 
 	/** קריאת תחקיר אחת; גם "נסה שוב" מגיע לכאן (אחרי שהמשחק כבר נסגר). */
