@@ -38,6 +38,9 @@ public class MedicalSim3D extends SimpleApplication {
 	private MedicalInventory inventory = new MedicalInventory();
 	private SimulationLog simulationLog = new SimulationLog();
 	private SimInputController inputController;
+	private game.ui.DeployScreen deployScreen;
+	/** מסך הפתיחה: האם ה-AI זמין (משפיע על מה שהתפריט מציג). */
+	private boolean aiEnabled = true;
 
 	/** B7: מספר התרגיל הנוכחי. תשובת AI שמגיעה אחרי "תרגיל חדש" שייכת לתרגיל קודם ונזרקת. */
 	private int runId = 0;
@@ -69,6 +72,7 @@ public class MedicalSim3D extends SimpleApplication {
 
 		MedicalSim3D app = new MedicalSim3D();
 		app.knowledgePack = startup.pack();
+		app.aiEnabled = startup.aiEnabled();
 
 		// יצירת הגדרות למנוע וביטול מערכת השמע כדי למנוע קריסה
 		AppSettings settings = new AppSettings(true);
@@ -101,9 +105,7 @@ public class MedicalSim3D extends SimpleApplication {
 		// מציגים מסך בחירת תרחיש לפני שהסימולציה בפועל מתחילה - העכבר נשאר חופשי
 		// ללחיצה על כפתורים, ותנועת המצלמה כבויה כדי שלא תסתובב בזמן לחיצה
 		flyCam.setEnabled(false);
-		mainMenuScreen = new MainMenuScreen(assetManager, guiNode, settings.getWidth(), settings.getHeight(),
-				this::startSimulation);
-		mainMenuScreen.show();
+		showMainMenu();
 	}
 
 	/**
@@ -319,6 +321,9 @@ public class MedicalSim3D extends SimpleApplication {
 	private void resetToMenu() {
 		runId++;
 		pendingBuild = null;
+		if (deployScreen != null) {
+			deployScreen.hide(); // אם החזרה קרתה באמצע הבנייה
+		}
 		if (inputController != null) {
 			for (String m : new String[] { "Interact", "Treat", "OpenInventory", "EndSim" }) {
 				if (inputManager.hasMapping(m)) {
@@ -369,8 +374,20 @@ public class MedicalSim3D extends SimpleApplication {
 		GuiGlobals.getInstance().setCursorEventsEnabled(true);
 		inputManager.setCursorVisible(true);
 
-		mainMenuScreen = new MainMenuScreen(assetManager, guiNode, settings.getWidth(), settings.getHeight(),
-				this::startSimulation);
+		showMainMenu();
+	}
+
+	/** תפריט ראשי חדש; "התחל" מכין את מסך הטעינה ומתחיל לבנות. */
+	private void showMainMenu() {
+		if (deployScreen == null) {
+			deployScreen = new game.ui.DeployScreen(assetManager, guiNode, settings.getWidth(), settings.getHeight());
+			setDeployProgress(deployScreen::onStage);
+		}
+		mainMenuScreen = new MainMenuScreen(assetManager, guiNode, inputManager, settings.getWidth(),
+				settings.getHeight(), aiEnabled, (n, arena) -> {
+					deployScreen.prepare(n, arena);
+					startSimulation(n, arena);
+				});
 		mainMenuScreen.show();
 	}
 
