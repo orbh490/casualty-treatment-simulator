@@ -35,6 +35,11 @@ public class GeminiClient {
 	}
 
 	public String sendPrompt(String prompt) throws IOException {
+		return sendPrompt("call", prompt);
+	}
+
+	/** kind מזהה את סוג הקריאה (treatment / debrief) במדידת הטוקנים. */
+	public String sendPrompt(String kind, String prompt) throws IOException {
 		JsonObject part = new JsonObject();
 		part.addProperty("text", prompt);
 		JsonArray parts = new JsonArray();
@@ -74,6 +79,7 @@ public class GeminiClient {
 		}
 
 		JsonObject jsonObject = JsonParser.parseString(response).getAsJsonObject();
+		TokenMeter.record(kind, jsonObject);
 		return jsonObject.getAsJsonArray("candidates").get(0).getAsJsonObject().getAsJsonObject("content")
 				.getAsJsonArray("parts").get(0).getAsJsonObject().get("text").getAsString();
 	}

@@ -43,7 +43,7 @@ public class AiTreatmentService {
 						+ "REMINDER: the 'message' field must be in English only - this is critical, the game's "
 						+ "display cannot render Hebrew text there.";
 
-				String rawResponse = new GeminiClient().sendPrompt(prompt);
+				String rawResponse = new GeminiClient().sendPrompt("treatment", prompt);
 				String cleanJson = rawResponse.replace("```json", "").replace("```", "").trim();
 				JsonObject result = JsonParser.parseString(cleanJson).getAsJsonObject();
 
@@ -101,7 +101,7 @@ public class AiTreatmentService {
 						+ "מהזירה (מי פונה ומתי) התאים לחומרת הפציעה שלהם (למשל: פינוי פצוע קל לפני פצוע קריטי "
 						+ "שדימם הוא טעות שיש לציין)." + " הנה נתוני האירוע: " + eventLog;
 
-				String report = new GeminiClient().sendPrompt(prompt);
+				String report = new GeminiClient().sendPrompt("debrief", prompt);
 				callback.onResult(report);
 			} catch (Exception e) {
 				callback.onResult("שגיאה בתקשורת מול השרת במהלך התחקיר.");
