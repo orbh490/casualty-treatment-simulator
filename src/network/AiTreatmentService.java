@@ -2,6 +2,10 @@ package network;
 
 import java.util.function.DoubleConsumer;
 
+import java.util.Map;
+import java.util.TreeSet;
+
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -21,38 +25,79 @@ public class AiTreatmentService {
 		void onResult(String report);
 	}
 
+	/** שמות הציוד המדויקים מהמלאי, ממוינים כדי שההקשר יהיה זהה בכל קריאה. */
+	private static final TreeSet<String> ITEM_NAMES = new TreeSet<>(new MedicalInventory().getAllItems().keySet());
+
+	// ההקשר הקבוע של קריאת טיפול: נשלח כ-systemInstruction, זהה בכל קריאה (מטמון אוטומטי)
+	private static final String TREATMENT_SYSTEM = "אתה מדמה מערכת רפואה דחופה בתרגיל לחובש קרבי. "
+			+ "בכל בקשה תקבל את מצב הפצוע ואת מה שהחובש דיווח שעשה, ותחזיר את תוצאת הטיפול. שדות:\n"
+			+ "message: in English only, never Hebrew (the game display cannot render Hebrew) - a short "
+			+ "description of the patient's new medical state.\n"
+			+ "item: שם הפריט מהציוד שבו השתמש החובש, בדיוק כפי שהוא ברשימה, או none אם לא השתמש בפריט.\n"
+			+ "bleeding_stopped: האם הטיפול עצר דימום פעיל.\n"
+			+ "stabilized: האם מצב הפצוע התייצב ולא ימשיך להידרדר.\n"
+			+ "evacuated: true רק אם החובש דיווח במפורש שהוא מפנה, מוציא או מעביר את הפצוע מהזירה "
+			+ "(גם בניסוח אחר שמעיד על כך).\n"
+			+ "duration_seconds: 2-15, not a real medical time - a relative pacing number for how long this "
+			+ "action should feel compared to others (a tourniquet is quick, a longer procedure gets more).\n"
+			+ "רשימת הציוד: " + String.join(", ", ITEM_NAMES);
+
+	private static final JsonObject TREATMENT_SCHEMA = treatmentSchema();
+
+	private static JsonObject treatmentSchema() {
+		JsonObject props = new JsonObject();
+		props.add("message", type("STRING"));
+		JsonObject item = type("STRING");
+		JsonArray names = new JsonArray();
+		names.add("none");
+		ITEM_NAMES.forEach(names::add);
+		item.add("enum", names); // רק שמות קיימים, אז אין יותר "פריט שלא קיים בתיק" בגלל ניסוח
+		props.add("item", item);
+		props.add("bleeding_stopped", type("BOOLEAN"));
+		props.add("stabilized", type("BOOLEAN"));
+		props.add("evacuated", type("BOOLEAN"));
+		props.add("duration_seconds", type("INTEGER"));
+		JsonArray order = new JsonArray();
+		for (Map.Entry<String, ?> e : props.entrySet()) {
+			order.add(e.getKey());
+		}
+		JsonObject schema = type("OBJECT");
+		schema.add("properties", props);
+		schema.add("required", order.deepCopy());
+		schema.add("propertyOrdering", order);
+		return schema;
+	}
+
+	private static JsonObject type(String t) {
+		JsonObject o = new JsonObject();
+		o.addProperty("type", t);
+		return o;
+	}
+
+	private static final String DEBRIEF_SYSTEM = "אתה מדריך רפואה צבאית בכיר המעביר תחקיר לחובש בסיום תרגיל אר\"ן. "
+			+ "תקבל את יומן הפעולות שהחובש ביצע, כולל זמנים ומצבי הפצועים. "
+			+ "כתוב תחקיר מקצועי, קצר וקולע בעברית. הצג נקודות לשימור, נקודות לשיפור, "
+			+ "והערך האם סדר הקדימויות (טריאז') של החובש היה נכון - כולל האם סדר הפינוי של הפצועים "
+			+ "מהזירה (מי פונה ומתי) התאים לחומרת הפציעה שלהם (למשל: פינוי פצוע קל לפני פצוע קריטי "
+			+ "שדימם הוא טעות שיש לציין).";
+
 	public static void processTreatment(Patient patient, String treatment, MedicalInventory inventory,
 			DoubleConsumer onDurationKnown, AiCallback callback) {
 		long startMs = System.currentTimeMillis();
 		new Thread(() -> {
 			try {
-				String prompt = "אתה מדמה מערכת רפואה דחופה. מצב הפצוע: " + patient.getStatusText() + ". החובש דיווח: "
-						+ treatment + ". החזר אך ורק טקסט בפורמט JSON עם השדות: "
-						+ "'message' (IMPORTANT: this field MUST be written entirely in English, never Hebrew - "
-						+ "a short description of the patient's new medical state), "
-						+ "'item' (שם הפריט בו השתמש החובש, או 'none' אם אין כזה), "
-						+ "'bleeding_stopped' (true/false - האם הטיפול עצר דימום פעיל), "
-						+ "'stabilized' (true/false - האם מצב הפצוע התייצב ולא ימשיך להידרדר), "
-						+ "'evacuated' (true/false - true אך ורק אם החובש דיווח בפירוש שהוא מפנה/מוציא/מעביר את "
-						+ "הפצוע מהזירה, גם אם לא מילה מדויקת אלא ניסוח שמעיד על כך), "
-						+ "'duration_seconds' (integer 2-15 - NOT a real medical time estimate, just a relative "
-						+ "pacing number for how long this specific reported action should feel like it takes "
-						+ "compared to other treatments - e.g. applying a tourniquet is quick, a longer/more "
-						+ "involved procedure should get a higher number). "
-						+ "רשימת הציוד: [חוסם_עורקים, תחבושת_אישית, אקמול, פד_גזה, מספרי_מלעכ, חומר_חיטוי]. "
-						+ "REMINDER: the 'message' field must be in English only - this is critical, the game's "
-						+ "display cannot render Hebrew text there.";
-
-				String rawResponse = new GeminiClient().sendPrompt("treatment", prompt);
-				String cleanJson = rawResponse.replace("```json", "").replace("```", "").trim();
-				JsonObject result = JsonParser.parseString(cleanJson).getAsJsonObject();
+				String userText = "מצב הפצוע: " + patient.getStatusText() + "\nהחובש דיווח: " + treatment;
+				String json = new GeminiClient().generate(new GeminiClient.Request("treatment", TREATMENT_SYSTEM,
+						userText, TREATMENT_SCHEMA, 256, 0.2));
+				JsonObject result = JsonParser.parseString(json).getAsJsonObject();
 
 				String message = result.get("message").getAsString();
 				String usedItem = result.get("item").getAsString();
 				boolean bleedingStopped = result.has("bleeding_stopped") && result.get("bleeding_stopped").getAsBoolean();
 				boolean stabilized = result.has("stabilized") && result.get("stabilized").getAsBoolean();
 				boolean evacuated = result.has("evacuated") && result.get("evacuated").getAsBoolean();
-				double durationSeconds = result.has("duration_seconds") ? result.get("duration_seconds").getAsDouble()
+				double durationSeconds = result.has("duration_seconds")
+						? Math.max(2, Math.min(15, result.get("duration_seconds").getAsDouble()))
 						: 5.0;
 				onDurationKnown.accept(durationSeconds);
 
@@ -78,6 +123,11 @@ public class AiTreatmentService {
 
 				callback.onResult(new AiTreatmentOutcome(message, usedItem, bleedingStopped, stabilized, evacuated));
 
+			} catch (GeminiClient.RateLimitException e) {
+				System.out.println("[GEMINI] " + e.getMessage());
+				// הודעה זו מוצגת בפאנל ה-AI ב-HUD (Lemur, פונט בלי גליפים בעברית) - חייבת אנגלית
+				callback.onResult(new AiTreatmentOutcome(
+						"AI quota reached - wait a minute and report the treatment again.", "none", false, false, false));
 			} catch (Exception e) {
 				System.out.println("שגיאה בתקשורת מול ה-API:");
 				e.printStackTrace();
@@ -94,16 +144,13 @@ public class AiTreatmentService {
 	public static void generateDebrief(String eventLog, AiDebriefCallback callback) {
 		new Thread(() -> {
 			try {
-				String prompt = "אתה מדריך רפואה צבאית בכיר המעביר תחקיר לחובש בסיום תרגיל אר\"ן. "
-						+ "לפניך יומן הפעולות שהחובש ביצע, כולל זמנים ומצבי הפצועים. "
-						+ "עליך לכתוב תחקיר מקצועי, קצר וקולע בעברית. הצג נקודות לשימור, נקודות לשיפור, "
-						+ "והערך האם סדר הקדימויות (טריאז') של החובש היה נכון - כולל האם סדר הפינוי של הפצועים "
-						+ "מהזירה (מי פונה ומתי) התאים לחומרת הפציעה שלהם (למשל: פינוי פצוע קל לפני פצוע קריטי "
-						+ "שדימם הוא טעות שיש לציין)." + " הנה נתוני האירוע: " + eventLog;
-
-				String report = new GeminiClient().sendPrompt("debrief", prompt);
+				String report = new GeminiClient().generate(
+						new GeminiClient.Request("debrief", DEBRIEF_SYSTEM, "נתוני האירוע:\n" + eventLog, null, 1024, 0.4));
 				callback.onResult(report);
+			} catch (GeminiClient.RateLimitException e) {
+				callback.onResult("מכסת ה-AI נוצלה כרגע, ולכן לא ניתן לכתוב תחקיר. נסה שוב בעוד דקה.");
 			} catch (Exception e) {
+				System.out.println("שגיאה בתחקיר: " + e);
 				callback.onResult("שגיאה בתקשורת מול השרת במהלך התחקיר.");
 			}
 		}).start();
