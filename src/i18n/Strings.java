@@ -110,9 +110,12 @@ final class Strings {
 				"Describe the treatment in your own words. The kit is checked: an item you do not carry is not applied.");
 		s("deploy.tip.4", "סדר הפינוי נבדק בתחקיר. לא מפנים פצוע קל לפני פצוע מדמם.",
 				"Evacuation order counts in the debrief. Do not evacuate a light casualty before a bleeding one.");
-		s("deploy.stage.TERRAIN", "בונה את השטח", "Building the terrain");
+		s("deploy.stage.ARENA", "בונה את השטח", "Building the terrain");
 		s("deploy.stage.CASUALTIES", "ממקם את הפצועים", "Placing casualties");
-		s("deploy.stage.LIGHTING", "מאיר את הזירה", "Lighting the scene");
+		s("deploy.stage.KNOWLEDGE", "טוען את הפרוטוקולים", "Loading the protocols");
+		s("deploy.stage.ATMOSPHERE", "מאיר את הזירה", "Lighting the scene");
+		s("deploy.stage.HUD", "מכין את התצוגה", "Preparing the display");
+		s("deploy.stage.CONTROLS", "מחבר את השליטה", "Connecting the controls");
 		s("deploy.stage.READY", "מוכן", "Ready");
 
 		// ---------------------------------------------------------------- HUD

@@ -266,7 +266,7 @@ public class MainMenuScreen implements GuiPointer.Target {
 		final Hotspots hot = new Hotspots();
 
 		Panel() {
-			super(assetManager, "MenuPanel", PANEL_W, screenHeight - MARGIN * 2);
+			super(assetManager, "MenuPanel", PANEL_W, Math.min(screenHeight - MARGIN * 2, 700));
 		}
 
 		@Override
@@ -488,8 +488,17 @@ public class MainMenuScreen implements GuiPointer.Target {
 			boolean rtl = I18n.rtl();
 			float y = 50;
 			Font capF = Theme.font(11f);
+			g.setFont(capF);
+			float col = 0;
 			for (String[] row : rows) {
-				// מקשים בעמודה של 84 פיקסלים בצד ההתחלה, והתיאור אחריה
+				float sum = 0;
+				for (int i = 0; i < row.length - 1; i++) {
+					sum += ui.kit.Text.width(g, row[i]) + 17;
+				}
+				col = Math.max(col, sum + 9);
+			}
+			for (String[] row : rows) {
+				// המקשים בצד ההתחלה, והתיאורים מיושרים לעמודה אחת אחריהם
 				float cx = rtl ? r : l;
 				for (int i = 0; i < row.length - 1; i++) {
 					g.setFont(capF);
@@ -500,7 +509,8 @@ public class MainMenuScreen implements GuiPointer.Target {
 					Paint.text(g, row[i], capF, Theme.TEXT, x0, x0 + cw, y + 14, 0);
 					cx += rtl ? -(cw + 3) : cw + 3;
 				}
-				float tl = rtl ? l : l + 96, tr = rtl ? r - 96 : r;
+				float used = col;
+				float tl = rtl ? l : l + used, tr = rtl ? r - used : r;
 				Paint.text(g, row[row.length - 1], Theme.font(13f), Theme.TEXT_SOFT, tl, tr, y + 15, -1);
 				y += 28;
 			}
