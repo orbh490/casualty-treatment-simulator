@@ -92,6 +92,25 @@ public class Patient {
 		return getVitalsText();
 	}
 
+	/**
+	 * מצב הפצוע בשורה אחת עם קודים, לקריאות ה-AI (חוסך טוקנים לעומת פסקה).
+	 * prev היא התגובה הקודמת של ה-AI, כדי שהמודל ידע מה כבר נעשה.
+	 */
+	public String toAiLine() {
+		String state = evacuated ? "evacuated" : isDead ? "dead" : "alive";
+		StringBuilder sb = new StringBuilder();
+		sb.append("id=").append(name).append(" injury=\"").append(injuryDescription).append("\" HR=").append(heartRate)
+				.append(" BP=").append(systolicBP).append('/').append(diastolicBP).append(" AVPU=").append(consciousness)
+				.append(" bleeding=").append(isBleeding ? "active" : "controlled").append(" stabilized=")
+				.append(stabilized).append(" triage=").append(priorityLabel().split(" ")[0]).append(" state=")
+				.append(state);
+		if (aiStatusMessage != null) {
+			String prev = aiStatusMessage.length() > 200 ? aiStatusMessage.substring(0, 200) + "..." : aiStatusMessage;
+			sb.append(" prev=\"").append(prev.replace('"', '\'')).append('"');
+		}
+		return sb.toString();
+	}
+
 	/** מדדים גולמיים בלבד - זמין תמיד, גם אחרי שהתקבלה תגובת AI (בניגוד ל-getStatusText). */
 	public String getVitalsText() {
 		if (evacuated) {

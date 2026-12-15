@@ -3,6 +3,8 @@ package network;
 import java.util.function.DoubleConsumer;
 
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.TreeSet;
 
 import com.google.gson.JsonArray;
@@ -41,6 +43,14 @@ public class AiTreatmentService {
 			+ "duration_seconds: 2-15, not a real medical time - a relative pacing number for how long this "
 			+ "action should feel compared to others (a tourniquet is quick, a longer procedure gets more).\n"
 			+ "רשימת הציוד: " + String.join(", ", ITEM_NAMES);
+
+	// איך להשתמש במודולים: הם הקובעים, לא הידע הכללי של המודל
+	private static final String PROTOCOL_RULES = "PROTOCOL: judge the medic ONLY by the protocol modules below "
+			+ "(military casualty-care scheme), not by general medical knowledge. A treatment that is not the "
+			+ "module's correct ACTION for this injury, or that matches a CRITICAL_ERRORS line, does not work: "
+			+ "bleeding_stopped=false and stabilized=false, and message says in English what went wrong. "
+			+ "bleeding_stopped=true only when the module says that action controls this bleed. "
+			+ "Item names in the modules are the exact inventory names.";
 
 	private static final JsonObject TREATMENT_SCHEMA = treatmentSchema();
 
@@ -88,7 +98,41 @@ public class AiTreatmentService {
 		aiEnabled = enabled;
 	}
 
+	/**
+	 * ההקשר הקבוע של התרחיש הנוכחי: הוראות הטיפול ועוד מודולי חבילת הידע של
+	 * הפצועים בזירה. נבנה פעם אחת ב-startSimulation ונשלח זהה בכל קריאת טיפול,
+	 * כך שהמטמון האוטומטי של Gemini יכול לחסוך את רובו.
+	 */
+	private static volatile String treatmentSystem = TREATMENT_SYSTEM;
+
+	/** פצועים שיש להם קריאת טיפול פתוחה - לא שולחים עוד אחת עד שהיא חוזרת. */
+	private static final Set<String> IN_FLIGHT = ConcurrentHashMap.newKeySet();
+
+	public static void setScenarioKnowledge(String knowledgeText) {
+		treatmentSystem = knowledgeText == null || knowledgeText.isBlank() ? TREATMENT_SYSTEM
+				: TREATMENT_SYSTEM + "\n\n" + PROTOCOL_RULES + "\n\n" + knowledgeText;
+	}
+
 	public static void processTreatment(Patient patient, String treatment, MedicalInventory inventory,
+			DoubleConsumer onDurationKnown, AiCallback callback) {
+		if (treatment == null || treatment.isBlank()) {
+			return; // טיפול ריק לא נשלח
+		}
+		if (!IN_FLIGHT.add(patient.getId())) {
+			onDurationKnown.accept(2.0);
+			// הודעה זו מוצגת בפאנל ה-AI ב-HUD (Lemur, פונט בלי גליפים בעברית) - חייבת אנגלית
+			callback.onResult(new AiTreatmentOutcome("Still evaluating the previous treatment for this casualty.",
+					"none", false, false, false));
+			return;
+		}
+		AiCallback done = outcome -> {
+			IN_FLIGHT.remove(patient.getId());
+			callback.onResult(outcome);
+		};
+		runTreatment(patient, treatment, inventory, onDurationKnown, done);
+	}
+
+	private static void runTreatment(Patient patient, String treatment, MedicalInventory inventory,
 			DoubleConsumer onDurationKnown, AiCallback callback) {
 		if (!aiEnabled) {
 			onDurationKnown.accept(2.0);
@@ -100,8 +144,8 @@ public class AiTreatmentService {
 		long startMs = System.currentTimeMillis();
 		new Thread(() -> {
 			try {
-				String userText = "מצב הפצוע: " + patient.getStatusText() + "\nהחובש דיווח: " + treatment;
-				String json = new GeminiClient().generate(new GeminiClient.Request("treatment", TREATMENT_SYSTEM,
+				String userText = "CASUALTY: " + patient.toAiLine() + "\nMEDIC REPORTED: " + treatment;
+				String json = new GeminiClient().generate(new GeminiClient.Request("treatment", treatmentSystem,
 						userText, TREATMENT_SCHEMA, 256, 0.2));
 				JsonObject result = JsonParser.parseString(json).getAsJsonObject();
 

@@ -9,6 +9,9 @@ import com.simsilica.lemur.style.BaseStyles;
 import model.MedicalInventory;
 import model.Patient;
 import network.AiTreatmentService;
+import java.util.ArrayList;
+import java.util.List;
+
 import knowledge.KnowledgePack;
 import ui.DebriefWindow;
 import ui.StartupWindow;
@@ -36,6 +39,7 @@ public class MedicalSim3D extends SimpleApplication {
 
 	/** חבילת הידע שנטענה במסך הפתיחה (ריקה אם אין). בשימוש בקריאות ה-AI. */
 	private KnowledgePack knowledgePack = KnowledgePack.empty("not loaded");
+	private KnowledgePack.Scenario scenario;
 
 	public static void main(String[] args) {
 		// מסך פתיחה: טוען ובודק את חבילת הידע ואת החיבור ל-Gemini לפני שחלון המשחק עולה
@@ -94,6 +98,7 @@ public class MedicalSim3D extends SimpleApplication {
 
 		patientRegistry = new PatientRegistry(assetManager, rootNode);
 		patientRegistry.spawnRandomPatients(patientCount);
+		applyKnowledgeForScenario();
 		sceneEnvironment.applyAtmosphere();
 
 		hud = new SimHud(assetManager, guiNode, guiFont, settings.getWidth(), settings.getHeight());
@@ -102,6 +107,20 @@ public class MedicalSim3D extends SimpleApplication {
 		SimInputController inputController = new SimInputController(inputManager, cam, rootNode, patientRegistry,
 				this);
 		inputController.registerMappings();
+	}
+
+	/**
+	 * בוחר מחבילת הידע רק את המודולים של הפציעות שבזירה, ושם אותם בהקשר הקבוע של
+	 * קריאות הטיפול. מקומי ומיידי - לא צריך מסך טעינה.
+	 */
+	private void applyKnowledgeForScenario() {
+		List<String> injuries = new ArrayList<>();
+		patientRegistry.all().forEach(p -> injuries.add(p.getInjuryDescription()));
+		scenario = knowledgePack.forInjuries(injuries);
+		AiTreatmentService.setScenarioKnowledge(scenario.text());
+		System.out.println("[KNOWLEDGE] scenario modules " + scenario.modules() + " ~" + scenario.estimatedTokens()
+				+ " tokens" + (scenario.debriefTrimmed() ? " (debrief lines trimmed)" : "")
+				+ (scenario.unmappedInjuries().isEmpty() ? "" : " unmapped " + scenario.unmappedInjuries()));
 	}
 
 	@Override
