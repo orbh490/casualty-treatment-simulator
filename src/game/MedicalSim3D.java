@@ -45,6 +45,12 @@ public class MedicalSim3D extends SimpleApplication {
 	private KnowledgePack.Scenario scenario;
 	private final Set<String> loggedDeaths = new HashSet<>();
 
+	/** B8: מקבל כל שלב בנייה רגע לפני שהוא רץ (ו-READY בסוף). ברירת מחדל: כלום. */
+	private java.util.function.Consumer<DeployStage> onDeployProgress = stage -> {
+	};
+	/** שלבי הבנייה שנשארו; כל פריים מריץ אחד. null כשלא בונים. */
+	private java.util.ArrayDeque<Runnable> pendingBuild;
+
 	public static void main(String[] args) {
 		// מסך פתיחה: טוען ובודק את חבילת הידע ואת החיבור ל-Gemini לפני שחלון המשחק עולה
 		StartupWindow.Result startup = StartupWindow.run();
@@ -89,28 +95,63 @@ public class MedicalSim3D extends SimpleApplication {
 		mainMenuScreen.show();
 	}
 
-	/** נקרא בלחיצה על "התחל סימולציה" - בונה את הסימולציה בפועל עם מספר הפצועים שנבחר. */
+	/**
+	 * B8: מסך הטעינה נרשם כאן. הוא מקבל כל DeployStage רגע לפני שהשלב רץ, ואת READY
+	 * כשהזירה מוכנה (אז מסתירים אותו). נקרא על התהליך של המנוע.
+	 */
+	public void setDeployProgress(java.util.function.Consumer<DeployStage> onProgress) {
+		this.onDeployProgress = onProgress == null ? stage -> {
+		} : onProgress;
+	}
+
+	/**
+	 * נקרא בלחיצה על "התחל סימולציה". הבנייה מתפצלת לשלבים, אחד בכל פריים, כדי
+	 * שמסך הטעינה יוצג ויתעדכן בינתיים. הסדר זהה לסדר המקורי.
+	 */
 	private void startSimulation(int patientCount, Arena.Preset arena) {
 		mainMenuScreen.hide();
-		sceneEnvironment.buildArena(arena);
-		flyCam.setEnabled(true);
+		pendingBuild = new java.util.ArrayDeque<>();
+		step(DeployStage.ARENA, () -> {
+			sceneEnvironment.buildArena(arena);
+			flyCam.setEnabled(true);
 
-		// ה-HUD כאן הוא תצוגה בלבד (בלי כפתורים לחיצים) - מכבים את ניהול העכבר של
-		// Lemur כדי שהוא לא ידרוס בכל frame את נעילת הסמן למבט FPS
-		GuiGlobals.getInstance().setCursorEventsEnabled(false);
-		inputManager.setCursorVisible(false);
+			// ה-HUD כאן הוא תצוגה בלבד (בלי כפתורים לחיצים) - מכבים את ניהול העכבר של
+			// Lemur כדי שהוא לא ידרוס בכל frame את נעילת הסמן למבט FPS
+			GuiGlobals.getInstance().setCursorEventsEnabled(false);
+			inputManager.setCursorVisible(false);
+		});
+		step(DeployStage.CASUALTIES, () -> {
+			PatientRegistry registry = new PatientRegistry(assetManager, rootNode);
+			registry.spawnRandomPatients(patientCount);
+			patientRegistry = registry;
+		});
+		step(DeployStage.KNOWLEDGE, this::applyKnowledgeForScenario);
+		step(DeployStage.ATMOSPHERE, sceneEnvironment::applyAtmosphere);
+		step(DeployStage.HUD, () -> {
+			hud = new SimHud(assetManager, guiNode, guiFont, settings.getWidth(), settings.getHeight());
+			hud.init();
+		});
+		step(DeployStage.CONTROLS, () -> {
+			SimInputController inputController = new SimInputController(inputManager, cam, rootNode,
+					patientRegistry, this);
+			inputController.registerMappings();
+		});
+		// הפריים הנוכחי רק מציג את מסך הטעינה עם השלב הראשון; הבנייה מתחילה בפריים הבא.
+		// כל שלב מכריז על השלב שאחריו בסופו, כך שהפריים שמצויר ביניהם כבר מראה אותו.
+		onDeployProgress.accept(DeployStage.ARENA);
+	}
 
-		patientRegistry = new PatientRegistry(assetManager, rootNode);
-		patientRegistry.spawnRandomPatients(patientCount);
-		applyKnowledgeForScenario();
-		sceneEnvironment.applyAtmosphere();
+	private void step(DeployStage stage, Runnable work) {
+		DeployStage next = DeployStage.values()[stage.ordinal() + 1];
+		pendingBuild.add(() -> {
+			work.run();
+			onDeployProgress.accept(next);
+		});
+	}
 
-		hud = new SimHud(assetManager, guiNode, guiFont, settings.getWidth(), settings.getHeight());
-		hud.init();
-
-		SimInputController inputController = new SimInputController(inputManager, cam, rootNode, patientRegistry,
-				this);
-		inputController.registerMappings();
+	/** true בזמן שהזירה נבנית (בין "התחל" לבין READY). */
+	public boolean isDeploying() {
+		return pendingBuild != null;
 	}
 
 	/**
@@ -129,6 +170,17 @@ public class MedicalSim3D extends SimpleApplication {
 
 	@Override
 	public void simpleUpdate(float tpf) {
+		if (pendingBuild != null) {
+			// שלב בנייה אחד בכל פריים, כדי שמסך הטעינה יתעדכן בין השלבים
+			Runnable next = pendingBuild.poll();
+			if (next != null) {
+				next.run();
+			}
+			if (pendingBuild.isEmpty()) {
+				pendingBuild = null;
+			}
+			return;
+		}
 		if (patientRegistry == null) {
 			// עדיין במסך הבחירה - הסימולציה לא התחילה
 			mainMenuScreen.update(tpf);
