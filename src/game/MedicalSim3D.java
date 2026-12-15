@@ -69,6 +69,8 @@ public class MedicalSim3D extends SimpleApplication {
 		// מסך פתיחה: טוען ובודק את חבילת הידע ואת החיבור ל-Gemini לפני שחלון המשחק עולה
 		StartupWindow.Result startup = StartupWindow.run();
 		AiTreatmentService.setAiEnabled(startup.aiEnabled());
+		// שפת תשובות ה-AI לפי הבחירה השמורה (התפריט מעדכן אותה כשמחליפים שפה)
+		AiTreatmentService.setLanguage(i18n.Settings.language());
 
 		MedicalSim3D app = new MedicalSim3D();
 		app.knowledgePack = startup.pack();
@@ -207,6 +209,9 @@ public class MedicalSim3D extends SimpleApplication {
 		sceneEnvironment.updatePlayerRig(tpf);
 		sceneEnvironment.setHandsTreating(hud.isTreatmentActive());
 		hud.update(tpf);
+		// על מי מכוון המבט (תצוגה בלבד; הבחירה עצמה נשארת בלחיצה)
+		String aimed = patientRegistry.pick(new com.jme3.math.Ray(cam.getLocation(), cam.getDirection()));
+		hud.setAim(aimed == null ? null : patientRegistry.get(aimed));
 
 		timeTimer += tpf;
 		if (timeTimer >= 1.0f) {
@@ -214,6 +219,7 @@ public class MedicalSim3D extends SimpleApplication {
 
 			totalSecondsElapsed++;
 			hud.updateTimer(totalSecondsElapsed);
+			hud.updateTally(patientRegistry.all());
 
 			patientRegistry.tick();
 			for (Patient p : patientRegistry.all()) {
@@ -223,8 +229,7 @@ public class MedicalSim3D extends SimpleApplication {
 			}
 
 			if (currentViewedPatient != null) {
-				hud.showPatientText(currentViewedPatient.getVitalsText());
-				hud.showAiMessage(currentViewedPatient.getAiMessage());
+				hud.showPatient(currentViewedPatient);
 			}
 		}
 	}
@@ -244,13 +249,11 @@ public class MedicalSim3D extends SimpleApplication {
 	}
 
 	void showPatientStatus(Patient patient) {
-		hud.showPatientText(patient.getVitalsText());
-		hud.showAiMessage(patient.getAiMessage());
+		hud.showPatient(patient);
 	}
 
 	void clearPatientDisplay() {
-		hud.showPatientText("");
-		hud.showAiMessage(null);
+		hud.showPatient(null);
 	}
 
 	void sendTreatmentToAI(String patientId, String treatment) {
@@ -268,6 +271,9 @@ public class MedicalSim3D extends SimpleApplication {
 						}
 						hud.hideTreatmentProgress();
 						currentPatient.applyAiOutcome(outcome);
+						Integer left = "none".equals(outcome.itemUsed()) ? null
+								: inventory.getAllItems().get(outcome.itemUsed());
+						hud.showTreatmentResult(currentPatient, outcome, left == null ? -1 : left);
 
 						if (outcome.evacuated()) {
 							patientRegistry.evacuate(patientId);
@@ -275,8 +281,7 @@ public class MedicalSim3D extends SimpleApplication {
 
 						// אם הפצוע שאנחנו מסתכלים עליו הוא אותו אחד שקיבל טיפול, נרענן את המסך
 						if (currentViewedPatient != null && currentViewedPatient.getId().equals(patientId)) {
-							hud.showPatientText(currentPatient.getVitalsText());
-							hud.showAiMessage(currentPatient.getAiMessage());
+							hud.showPatient(currentPatient);
 						}
 
 						// תיעוד הפעולה לטובת התחקיר
