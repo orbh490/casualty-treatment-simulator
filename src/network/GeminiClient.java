@@ -24,7 +24,8 @@ public class GeminiClient {
 	// gemini-3.5-flash-lite: מודל קל/מהיר יותר, מיועד בדיוק למשימות פשוטות
 	// כמו יצירת JSON קצר - וגם מכסת ה-free tier נספרת בנפרד לכל מודל, אז זו
 	// מכסה טרייה משלו, לא קשורה למה שכבר נוצל מול gemini-3.6-flash
-	private static final String API_URL_TEMPLATE = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=%s";
+	private static final String MODEL_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite";
+	private static final String API_URL_TEMPLATE = MODEL_URL + ":generateContent?key=%s";
 
 	/** המתנה מקסימלית לפני הניסיון החוזר היחיד אחרי 429; מעבר לזה עדיף להודיע לשחקן. */
 	private static final long MAX_RETRY_WAIT_MS = 20_000;
@@ -52,6 +53,28 @@ public class GeminiClient {
 		if (apiKey == null || apiKey.isBlank()) {
 			throw new IllegalStateException(
 					"GEMINI_API_KEY environment variable is not set. הגדר אותו ב-Run Configuration > Environment ב-Eclipse.");
+		}
+	}
+
+	/**
+	 * בדיקת חיבור למסך הפתיחה: GET למידע על המודל, בלי יצירה ובלי טוקנים.
+	 * זורק IOException עם הסבר קצר אם המפתח לא תקין או שאין רשת.
+	 */
+	public void checkModel() throws IOException {
+		HttpURLConnection conn = (HttpURLConnection) URI.create(MODEL_URL + "?key=" + apiKey).toURL().openConnection();
+		conn.setConnectTimeout(8_000);
+		conn.setReadTimeout(8_000);
+		int code;
+		try {
+			code = conn.getResponseCode();
+		} finally {
+			conn.disconnect();
+		}
+		if (code == 400 || code == 401 || code == 403) {
+			throw new IOException("API key rejected (" + code + ")");
+		}
+		if (code < 200 || code > 299) {
+			throw new IOException("Gemini answered " + code);
 		}
 	}
 

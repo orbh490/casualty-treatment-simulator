@@ -9,7 +9,9 @@ import com.simsilica.lemur.style.BaseStyles;
 import model.MedicalInventory;
 import model.Patient;
 import network.AiTreatmentService;
+import knowledge.KnowledgePack;
 import ui.DebriefWindow;
+import ui.StartupWindow;
 import ui.InventoryWindow;
 
 /**
@@ -32,8 +34,16 @@ public class MedicalSim3D extends SimpleApplication {
 
 	private Patient currentViewedPatient;
 
+	/** חבילת הידע שנטענה במסך הפתיחה (ריקה אם אין). בשימוש בקריאות ה-AI. */
+	private KnowledgePack knowledgePack = KnowledgePack.empty("not loaded");
+
 	public static void main(String[] args) {
+		// מסך פתיחה: טוען ובודק את חבילת הידע ואת החיבור ל-Gemini לפני שחלון המשחק עולה
+		StartupWindow.Result startup = StartupWindow.run();
+		AiTreatmentService.setAiEnabled(startup.aiEnabled());
+
 		MedicalSim3D app = new MedicalSim3D();
+		app.knowledgePack = startup.pack();
 
 		// יצירת הגדרות למנוע וביטול מערכת השמע כדי למנוע קריסה
 		AppSettings settings = new AppSettings(true);

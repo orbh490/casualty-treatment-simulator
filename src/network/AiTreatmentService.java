@@ -81,8 +81,22 @@ public class AiTreatmentService {
 			+ "מהזירה (מי פונה ומתי) התאים לחומרת הפציעה שלהם (למשל: פינוי פצוע קל לפני פצוע קריטי "
 			+ "שדימם הוא טעות שיש לציין).";
 
+	/** false כשהשחקן בחר במסך הפתיחה "המשך בלי AI": לא פונים לשרת בכלל. */
+	private static volatile boolean aiEnabled = true;
+
+	public static void setAiEnabled(boolean enabled) {
+		aiEnabled = enabled;
+	}
+
 	public static void processTreatment(Patient patient, String treatment, MedicalInventory inventory,
 			DoubleConsumer onDurationKnown, AiCallback callback) {
+		if (!aiEnabled) {
+			onDurationKnown.accept(2.0);
+			// הודעה זו מוצגת בפאנל ה-AI ב-HUD (Lemur, פונט בלי גליפים בעברית) - חייבת אנגלית
+			callback.onResult(new AiTreatmentOutcome("AI is off - treatment logged but not evaluated.", "none",
+					false, false, false));
+			return;
+		}
 		long startMs = System.currentTimeMillis();
 		new Thread(() -> {
 			try {
@@ -142,6 +156,10 @@ public class AiTreatmentService {
 	}
 
 	public static void generateDebrief(String eventLog, AiDebriefCallback callback) {
+		if (!aiEnabled) {
+			callback.onResult("התרגיל רץ בלי AI, ולכן אין תחקיר אוטומטי. יומן האירועים:\n\n" + eventLog);
+			return;
+		}
 		new Thread(() -> {
 			try {
 				String report = new GeminiClient().generate(
