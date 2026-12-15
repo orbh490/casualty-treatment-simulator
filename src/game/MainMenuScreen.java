@@ -1,192 +1,188 @@
 package game;
 
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.GradientPaint;
+import java.awt.Image;
+import java.awt.geom.Path2D;
+import java.awt.geom.RoundRectangle2D;
+import java.io.File;
 import java.util.function.BiConsumer;
 
+import javax.imageio.ImageIO;
+
 import com.jme3.asset.AssetManager;
-import com.jme3.font.BitmapFont;
-import com.jme3.input.event.MouseButtonEvent;
-import com.jme3.input.event.MouseMotionEvent;
-import com.jme3.material.Material;
-import com.jme3.material.RenderState.BlendMode;
-import com.jme3.math.ColorRGBA;
+import com.jme3.input.InputManager;
+import com.jme3.input.KeyInput;
 import com.jme3.math.FastMath;
-import com.jme3.math.Vector2f;
-import com.jme3.math.Vector3f;
-import com.jme3.scene.Geometry;
 import com.jme3.scene.Node;
-import com.jme3.scene.Spatial;
-import com.jme3.scene.shape.Quad;
-import com.simsilica.lemur.Axis;
-import com.simsilica.lemur.Container;
-import com.simsilica.lemur.FillMode;
-import com.simsilica.lemur.HAlignment;
-import com.simsilica.lemur.Insets3f;
-import com.simsilica.lemur.Label;
-import com.simsilica.lemur.VAlignment;
-import com.simsilica.lemur.component.IconComponent;
-import com.simsilica.lemur.component.QuadBackgroundComponent;
-import com.simsilica.lemur.component.SpringGridLayout;
-import com.simsilica.lemur.event.DefaultMouseListener;
-import com.simsilica.lemur.event.MouseEventControl;
+
+import game.ui.CanvasSprite;
+import game.ui.GuiPointer;
+import game.ui.Hotspots;
+import i18n.I18n;
+import i18n.Lang;
+import ui.Theme;
+import ui.Theme.Weight;
+import ui.kit.Paint;
 
 /**
- * מסך הפתיחה: לוח צד בצבעי זית עם בחירת תרחיש (MCI, פצוע בודד, כמות מותאמת) ובחירת
- * זירה (יום/דמדומים/לילה). הרקע הוא צילום אמיתי של הזירה הנבחרת מתוך המנוע,
- * ומתחלף (עם מעבר הדרגתי) ברגע שבוחרים זירה. כפתור ההתחלה פעיל רק אחרי שנבחר
- * תרחיש. הטקסט באנגלית כמו ה-HUD; הפונט (Bahnschrift) נוצר בזמן ריצה ב-UiFont.
+ * התפריט הראשי: לוח צף עם פינות עגולות - בחירת תרחיש (אר"ן, פצוע בודד, כמות
+ * מותאמת), בחירת זירה, כפתור התחלה, מצב ה-AI ובורר שפה - וכרטיס מקשים בצד השני.
+ * הכול מצויר ב-Java2D (CanvasSprite), כך שהוא בעברית או באנגלית, והפריסה מתהפכת
+ * בעברית. הרקע הוא צילום של הזירה הנבחרת עם תנועת זום איטית ומעבר הדרגתי.
  */
-public class MainMenuScreen {
+public class MainMenuScreen implements GuiPointer.Target {
 
 	private static final int MIN_CUSTOM_COUNT = 1;
 	private static final int MAX_CUSTOM_COUNT = 12;
+	private static final float FADE_SECONDS = 0.6f;
 
-	// --- פלטה: זית שדה, חול, לבן-עצם, ואדום מד"א יחיד לסימון ולהתחלה ---
-	private static final ColorRGBA PANEL = srgb(0x1C2117, 0.93f);
-	private static final ColorRGBA ROW = srgb(0x262C20, 1f);
-	private static final ColorRGBA ROW_HOVER = srgb(0x2E3527, 1f);
-	private static final ColorRGBA ROW_SELECTED = srgb(0x384130, 1f);
-	private static final ColorRGBA LINE = srgb(0x4A5240, 1f);
-	private static final ColorRGBA SAND = srgb(0xCBB990, 1f);
-	private static final ColorRGBA BONE = srgb(0xEFEAE0, 1f);
-	private static final ColorRGBA RED = srgb(0xC62F28, 1f);
-	private static final ColorRGBA RED_HOVER = srgb(0xD8403A, 1f);
-	private static final ColorRGBA CLEAR = new ColorRGBA(0, 0, 0, 0);
+	private static final int MARGIN = 24;
+	private static final int PANEL_W = 440;
+	private static final int PAD = 30;
+	private static final int KEYS_W = 300, KEYS_H = 196;
 
-	private static final float PANEL_WIDTH = 470f;
-	private static final float PAD = 40f;
-	private static final float FADE_SECONDS = 0.45f;
-
-	private static final String STYLE = "medsim"; // סגנון ריק: בלי עיצוב ה-Glass של Lemur
+	private enum Scenario {
+		NONE, MCI, SINGLE, CUSTOM
+	}
 
 	private final AssetManager assetManager;
 	private final Node guiNode;
-	private final int screenWidth;
-	private final int screenHeight;
+	private final GuiPointer pointer;
+	private final int screenWidth, screenHeight;
+	private final boolean aiEnabled;
 	private final BiConsumer<Integer, Arena.Preset> onStart;
 
-	private final BitmapFont titleFont, bodyFont, smallFont;
-
+	private Scenario scenario = Scenario.NONE;
 	private int customCount = 5;
-	private int selectedPatientCount = 0; // 0 = עדיין לא נבחר תרחיש
-	private Container selectedRow;
-	private Arena.Preset selectedArena = Arena.Preset.DAY;
+	private Arena.Preset arena = Arena.Preset.DAY;
 
 	private final Node root = new Node("MainMenu");
-	private Container mcRow, singleRow, customRow;
-	private Label customCountLabel;
-	private final Container[] arenaTiles = new Container[Arena.Preset.values().length];
-	private Label arenaDescription;
-	private Container startButton;
-	private Label startLabel;
-	private boolean startHover;
+	private final Image[] thumbs = new Image[Arena.Preset.values().length];
+	private Shade shade;
+	private Panel panel;
+	private Keys keys;
+	private boolean shown;
 
 	private BackgroundFlipbook background, fadingIn;
 	private float fadeTime;
 
-	public MainMenuScreen(AssetManager assetManager, Node guiNode, int screenWidth, int screenHeight,
-			BiConsumer<Integer, Arena.Preset> onStart) {
+	public MainMenuScreen(AssetManager assetManager, Node guiNode, InputManager input, int screenWidth,
+			int screenHeight, boolean aiEnabled, BiConsumer<Integer, Arena.Preset> onStart) {
 		this.assetManager = assetManager;
 		this.guiNode = guiNode;
+		this.pointer = input == null ? null : new GuiPointer(input);
 		this.screenWidth = screenWidth;
 		this.screenHeight = screenHeight;
+		this.aiEnabled = aiEnabled;
 		this.onStart = onStart;
-		titleFont = UiFont.create(assetManager, "Bahnschrift", java.awt.Font.BOLD, 40);
-		bodyFont = UiFont.create(assetManager, "Bahnschrift", java.awt.Font.PLAIN, 20);
-		smallFont = UiFont.create(assetManager, "Bahnschrift", java.awt.Font.PLAIN, 16);
+		for (Arena.Preset p : Arena.Preset.values()) {
+			try {
+				thumbs[p.ordinal()] = ImageIO.read(new File("Models", backgroundFor(p)));
+			} catch (Exception e) {
+				System.out.println("[UI] arena thumbnail missing: " + backgroundFor(p));
+			}
+		}
+	}
+
+	/**
+	 * בנאי זמני לתאימות עם החיווט הישן ב-MedicalSim3D: בלי InputManager העכבר מגיע
+	 * דרך Lemur (בלי Enter), וה-AI מוצג כמחובר. יוסר אחרי שהחיווט יעבור לבנאי המלא.
+	 */
+	@Deprecated
+	public MainMenuScreen(AssetManager assetManager, Node guiNode, int screenWidth, int screenHeight,
+			BiConsumer<Integer, Arena.Preset> onStart) {
+		this(assetManager, guiNode, null, screenWidth, screenHeight, true, onStart);
 	}
 
 	public void show() {
-		background = new BackgroundFlipbook(assetManager, backgroundFor(selectedArena), screenWidth, screenHeight);
+		background = new BackgroundFlipbook(assetManager, backgroundFor(arena), screenWidth, screenHeight);
 		background.setDepth(0f);
 		background.attachTo(guiNode);
 
-		// לוח הצד: מלבן בגובה המסך, שקוף מעט כדי שהזירה תורגש מאחוריו
-		Geometry panel = new Geometry("MenuPanel", new Quad(PANEL_WIDTH, screenHeight));
-		Material pm = new Material(assetManager, "Common/MatDefs/Misc/Unshaded.j3md");
-		pm.setColor("Color", PANEL);
-		pm.getAdditionalRenderState().setBlendMode(BlendMode.Alpha);
-		panel.setMaterial(pm);
-		panel.setLocalTranslation(0, 0, 2f);
-		root.attachChild(panel);
-
-		Container content = new Container(new SpringGridLayout(Axis.Y, Axis.X, FillMode.None, FillMode.Even), STYLE);
-		content.setPreferredSize(new Vector3f(PANEL_WIDTH - PAD * 2, 0, 0));
-
-		content.addChild(text("Casualty Treatment", titleFont, BONE));
-		content.addChild(text("Simulator", titleFont, BONE));
-		content.addChild(gap(6));
-		content.addChild(text("Combat medic field training", smallFont, SAND));
-		content.addChild(gap(34));
-
-		content.addChild(text("Scenario", smallFont, SAND));
-		content.addChild(gap(8));
-		mcRow = optionRow("Mass casualty", "3 casualties", () -> selectScenario(mcRow, 3));
-		content.addChild(mcRow);
-		content.addChild(gap(6));
-		singleRow = optionRow("Single casualty", "1 casualty", () -> selectScenario(singleRow, 1));
-		content.addChild(singleRow);
-		content.addChild(gap(6));
-		customRow = customRow();
-		content.addChild(customRow);
-		content.addChild(gap(30));
-
-		content.addChild(text("Arena", smallFont, SAND));
-		content.addChild(gap(8));
-		Container tiles = new Container(new SpringGridLayout(Axis.X, Axis.Y, FillMode.Even, FillMode.None), STYLE);
-		for (Arena.Preset p : Arena.Preset.values()) {
-			Container tile = arenaTile(p);
-			arenaTiles[p.ordinal()] = tile;
-			tiles.addChild(tile);
-		}
-		content.addChild(tiles);
-		content.addChild(gap(10));
-		arenaDescription = text(describe(selectedArena), smallFont, SAND);
-		content.addChild(arenaDescription);
-
-		content.setLocalTranslation(PAD, screenHeight - PAD, 3f);
-		root.attachChild(content);
-
-		startButton = new Container(new SpringGridLayout(Axis.Y, Axis.X, FillMode.Even, FillMode.Even), STYLE);
-		startButton.setPreferredSize(new Vector3f(PANEL_WIDTH - PAD * 2, 58, 0));
-		startLabel = text("", bodyFont, BONE);
-		startLabel.setTextHAlignment(HAlignment.Center);
-		startLabel.setTextVAlignment(VAlignment.Center);
-		startButton.addChild(startLabel);
-		onMouse(startButton, () -> {
-			if (selectedPatientCount > 0) {
-				onStart.accept(selectedPatientCount, selectedArena);
-			}
-		}, hover -> {
-			startHover = hover;
-			refreshStart();
-		});
-		startButton.setLocalTranslation(PAD, PAD + 58, 3f);
-		root.attachChild(startButton);
-
-		refreshArenaTiles();
-		refreshStart();
+		shade = new Shade();
+		panel = new Panel();
+		keys = new Keys();
+		shade.attachTo(root);
+		panel.attachTo(root);
+		keys.attachTo(root);
+		layout();
 		guiNode.attachChild(root);
+		if (pointer != null) {
+			pointer.add(this);
+		} else {
+			lemurBridge();
+		}
+		shown = true;
 	}
 
-	// ------------------------------------------------------------ selection
+	private void lemurBridge() {
+		com.simsilica.lemur.event.MouseEventControl.addListenersToSpatial(panel.spatial(),
+				new com.simsilica.lemur.event.DefaultMouseListener() {
+					@Override
+					protected void click(com.jme3.input.event.MouseButtonEvent e, com.jme3.scene.Spatial t,
+							com.jme3.scene.Spatial c) {
+						clicked(e.getX(), e.getY());
+					}
 
-	private void selectScenario(Container row, int patientCount) {
-		selectedRow = row;
-		selectedPatientCount = patientCount;
-		for (Container r : new Container[] { mcRow, singleRow, customRow }) {
-			paintRow(r, false);
-		}
-		refreshStart();
+					@Override
+					public void mouseMoved(com.jme3.input.event.MouseMotionEvent e, com.jme3.scene.Spatial t,
+							com.jme3.scene.Spatial c) {
+						moved(e.getX(), e.getY());
+					}
+
+					@Override
+					public void mouseExited(com.jme3.input.event.MouseMotionEvent e, com.jme3.scene.Spatial t,
+							com.jme3.scene.Spatial c) {
+						if (panel.hot.clearHover()) {
+							panel.redraw();
+						}
+					}
+				});
+	}
+
+	/** מיקום לפי השפה: הלוח בצד ההתחלה (ימין בעברית), המקשים בצד השני. */
+	private void layout() {
+		boolean rtl = I18n.rtl();
+		float panelX = rtl ? screenWidth - MARGIN - PANEL_W : MARGIN;
+		panel.setTopLeft(panelX, screenHeight - MARGIN, 3f);
+		float keysX = rtl ? MARGIN + 4 : screenWidth - MARGIN - 4 - KEYS_W;
+		keys.setPosition(keysX, MARGIN + 4, 3f);
+		shade.setPosition(0, 0, 2f);
+		shade.redraw();
+		panel.redraw();
+		keys.redraw();
+	}
+
+	// ---------------------------------------------------------------- בחירה
+
+	private int selectedCount() {
+		return switch (scenario) {
+		case MCI -> 3;
+		case SINGLE -> 1;
+		case CUSTOM -> customCount;
+		case NONE -> 0;
+		};
+	}
+
+	private void select(Scenario s) {
+		scenario = s;
+		panel.redraw();
+	}
+
+	private void adjustCustom(int delta) {
+		customCount = Math.max(MIN_CUSTOM_COUNT, Math.min(MAX_CUSTOM_COUNT, customCount + delta));
+		select(Scenario.CUSTOM);
 	}
 
 	private void selectArena(Arena.Preset preset) {
-		if (preset == selectedArena) {
+		if (preset == arena) {
 			return;
 		}
-		selectedArena = preset;
-		arenaDescription.setText(describe(preset));
-		refreshArenaTiles();
-
+		arena = preset;
+		panel.redraw();
 		// הרקע החדש נכנס מעל הישן בהדרגה, וממשיך את אותה תנועת מצלמה
 		if (fadingIn != null) {
 			background.detachFrom(guiNode);
@@ -200,187 +196,348 @@ public class MainMenuScreen {
 		fadeTime = 0f;
 	}
 
-	private void adjustCustomCount(int delta) {
-		customCount = Math.max(MIN_CUSTOM_COUNT, Math.min(MAX_CUSTOM_COUNT, customCount + delta));
-		customCountLabel.setText(customCount + (customCount == 1 ? " casualty" : " casualties"));
-		selectScenario(customRow, customCount);
+	private void setLang(Lang l) {
+		if (l == I18n.lang()) {
+			return;
+		}
+		I18n.setLang(l);
+		layout();
 	}
 
-	private void refreshStart() {
-		boolean enabled = selectedPatientCount > 0;
-		startLabel.setText(enabled ? "Start simulation" : "Choose a scenario to start");
-		startLabel.setColor(enabled ? BONE : SAND);
-		startButton.setBackground(
-				new QuadBackgroundComponent(enabled ? (startHover ? RED_HOVER : RED) : ROW));
-	}
-
-	private void refreshArenaTiles() {
-		for (Arena.Preset p : Arena.Preset.values()) {
-			Container tile = arenaTiles[p.ordinal()];
-			boolean on = p == selectedArena;
-			// מסגרת: אדומה לנבחר, קו זית לשאר
-			tile.setBackground(new QuadBackgroundComponent(on ? RED : LINE));
-			((Label) tile.getChild(1)).setColor(on ? BONE : SAND);
+	private void start() {
+		if (selectedCount() > 0) {
+			onStart.accept(selectedCount(), arena);
 		}
 	}
 
-	// ------------------------------------------------------------ building blocks
+	// ---------------------------------------------------------------- קלט
 
-	/** שורת אפשרות: פס סימון משמאל, שם התרחיש, ומספר הפצועים מימין. כל השורה לחיצה. */
-	private Container optionRow(String name, String detail, Runnable onClick) {
-		Container row = rowContainer();
-		row.addChild(marker());
-		Label n = text(name, bodyFont, BONE);
-		n.setInsets(new Insets3f(14, 14, 14, 0));
-		row.addChild(n);
-		Label d = text(detail, smallFont, SAND);
-		d.setTextHAlignment(HAlignment.Right);
-		d.setTextVAlignment(VAlignment.Center);
-		d.setInsets(new Insets3f(0, 0, 0, 16));
-		row.addChild(d);
-		onMouse(row, onClick, hover -> paintRow(row, hover));
-		paintRow(row, false);
-		return row;
+	@Override
+	public void moved(float x, float y) {
+		if (!shown) {
+			return;
+		}
+		boolean changed = panel.contains(x, y) ? panel.hot.hover(panel.localX(x), panel.localY(y))
+				: panel.hot.clearHover();
+		if (changed) {
+			panel.redraw();
+		}
 	}
 
-	/** שורת "Custom" עם מונה: לחיצה על השורה או על -/+ בוחרת את התרחיש הזה. */
-	private Container customRow() {
-		Container row = new Container(new SpringGridLayout(Axis.X, Axis.Y, FillMode.None, FillMode.Even), STYLE);
-		row.addChild(marker());
-		Label n = text("Custom", bodyFont, BONE);
-		n.setInsets(new Insets3f(14, 14, 14, 0));
-		n.setPreferredSize(new Vector3f(PANEL_WIDTH - PAD * 2 - 5 - 14 - (34 + 96 + 34 + 12), 0, 0));
-		row.addChild(n);
-		row.addChild(stepper("-", -1));
-		customCountLabel = text(customCount + " casualties", smallFont, SAND);
-		customCountLabel.setTextHAlignment(HAlignment.Center);
-		customCountLabel.setTextVAlignment(VAlignment.Center);
-		customCountLabel.setPreferredSize(new Vector3f(96, 0, 0));
-		row.addChild(customCountLabel);
-		row.addChild(stepper("+", 1));
-		row.addChild(gap(1)).setPreferredSize(new Vector3f(12, 1, 0));
-		row.setPreferredSize(new Vector3f(PANEL_WIDTH - PAD * 2, 52, 0));
-		onMouse(row, () -> selectScenario(row, customCount), hover -> paintRow(row, hover));
-		paintRow(row, false);
-		return row;
+	@Override
+	public boolean clicked(float x, float y) {
+		if (!shown || !panel.contains(x, y)) {
+			return false;
+		}
+		panel.hot.click(panel.localX(x), panel.localY(y));
+		return true;
 	}
 
-	private Container stepper(String symbol, int delta) {
-		Container box = new Container(new SpringGridLayout(Axis.Y, Axis.X, FillMode.Even, FillMode.Even), STYLE);
-		box.setPreferredSize(new Vector3f(34, 34, 0));
-		Label l = text(symbol, bodyFont, BONE);
-		l.setTextHAlignment(HAlignment.Center);
-		l.setTextVAlignment(VAlignment.Center);
-		box.addChild(l);
-		box.setBackground(new QuadBackgroundComponent(LINE));
-		onMouse(box, () -> adjustCustomCount(delta),
-				hover -> box.setBackground(new QuadBackgroundComponent(hover ? SAND.mult(0.55f) : LINE)));
-		return box;
+	@Override
+	public void key(int keyCode) {
+		if (!shown) {
+			return;
+		}
+		if (keyCode == KeyInput.KEY_RETURN || keyCode == KeyInput.KEY_NUMPADENTER) {
+			start();
+		}
 	}
 
-	private Container rowContainer() {
-		// המקום הפנוי בשורה הולך לרכיב האחרון (המספר, מיושר לימין)
-		return new Container(new SpringGridLayout(Axis.X, Axis.Y, FillMode.Last, FillMode.Even), STYLE);
+	// ---------------------------------------------------------------- ציור
+
+	/** הצללה עדינה מאחורי הלוח, כדי שהטקסט ייקרא גם על רקע בהיר. */
+	private final class Shade extends CanvasSprite {
+		Shade() {
+			super(assetManager, "MenuShade", screenWidth, screenHeight);
+		}
+
+		@Override
+		protected void paint(Graphics2D g) {
+			float w = screenWidth * 0.6f;
+			boolean rtl = I18n.rtl();
+			Color dark = new Color(12, 15, 10, 140), clear = new Color(12, 15, 10, 0);
+			g.setPaint(rtl ? new GradientPaint(screenWidth, 0, dark, screenWidth - w, 0, clear)
+					: new GradientPaint(0, 0, dark, w, 0, clear));
+			g.fillRect(0, 0, screenWidth, screenHeight);
+		}
 	}
 
-	/** פס צר בצד השורה - אדום כשהשורה נבחרה. */
-	private Container marker() {
-		Container m = new Container(STYLE);
-		m.setPreferredSize(new Vector3f(5, 0, 0));
-		return m;
-	}
+	private final class Panel extends CanvasSprite {
+		final Hotspots hot = new Hotspots();
 
-	private void paintRow(Container row, boolean hover) {
-		boolean on = row == selectedRow;
-		row.setBackground(new QuadBackgroundComponent(on ? ROW_SELECTED : hover ? ROW_HOVER : ROW));
-		((Container) row.getChild(0)).setBackground(new QuadBackgroundComponent(on ? RED : CLEAR));
-	}
+		Panel() {
+			super(assetManager, "MenuPanel", PANEL_W, screenHeight - MARGIN * 2);
+		}
 
-	/** אריח זירה: תמונה מוקטנת של הזירה ושם מתחתיה, בתוך מסגרת. */
-	private Container arenaTile(Arena.Preset preset) {
-		Container tile = new Container(new SpringGridLayout(Axis.Y, Axis.X, FillMode.None, FillMode.Even), STYLE);
-		tile.setInsets(new Insets3f(0, 4, 0, 4));
-		Container image = new Container(STYLE);
-		IconComponent icon = new IconComponent(backgroundFor(preset));
-		icon.setIconSize(new Vector2f(118, 66));
-		icon.setMargin(3, 3);
-		image.setBackground(icon);
-		image.setPreferredSize(new Vector3f(124, 72, 0));
-		tile.addChild(image);
-		Label name = text(title(preset), smallFont, SAND);
-		name.setTextHAlignment(HAlignment.Center);
-		name.setInsets(new Insets3f(7, 0, 7, 0));
-		tile.addChild(name);
-		onMouse(tile, () -> selectArena(preset), hover -> {
-		});
-		return tile;
-	}
+		@Override
+		protected void paint(Graphics2D g) {
+			hot.clear();
+			int w = width(), h = height();
+			Paint.round(g, 0, 0, w, h, 20, new Color(20, 24, 18, 220));
+			Paint.roundStroke(g, 0, 0, w, h, 20, Theme.HAIRLINE, 1f);
+			boolean rtl = I18n.rtl();
+			float l = PAD, r = w - PAD;
 
-	private Label text(String s, BitmapFont font, ColorRGBA color) {
-		Label l = new Label(s, STYLE);
-		l.setFont(font);
-		l.setFontSize(font.getCharSet().getRenderedSize());
-		l.setColor(color);
-		return l;
-	}
+			// לוגו וכותרת
+			float logoX = rtl ? r - 46 : l;
+			Paint.round(g, logoX, PAD, 46, 46, 13, Theme.PRIMARY);
+			cross(g, logoX + 23, PAD + 23, 20);
+			float tl = rtl ? l : l + 60, tr = rtl ? r - 60 : r;
+			Font title = Theme.font(Weight.SEMIBOLD, 22f);
+			float ty = Paint.paragraph(g, I18n.t("app.title"), title, Theme.TEXT, tl, tr, PAD - 2, 27);
+			float y = Math.max(PAD + 46, ty) + 10;
+			Paint.text(g, I18n.t("app.subtitle"), Theme.font(14f), Theme.TEXT_2, l, r, y + 14, -1);
 
-	private Label gap(float height) {
-		Label l = new Label("", STYLE);
-		l.setPreferredSize(new Vector3f(1, height, 0));
-		return l;
-	}
+			// תרחיש
+			y += 46;
+			label(g, I18n.t("menu.scenario"), l, r, y);
+			y += 12;
+			option(g, Scenario.MCI, I18n.t("menu.mci"), I18n.casualties(3), l, r, y);
+			y += 66;
+			option(g, Scenario.SINGLE, I18n.t("menu.single"), I18n.casualties(1), l, r, y);
+			y += 66;
+			custom(g, l, r, y);
+			y += 58 + 30;
 
-	private interface Hover {
-		void changed(boolean hover);
-	}
-
-	private static void onMouse(Spatial target, Runnable click, Hover hover) {
-		MouseEventControl.addListenersToSpatial(target, new DefaultMouseListener() {
-			@Override
-			protected void click(MouseButtonEvent event, Spatial t, Spatial capture) {
-				click.run();
+			// זירה
+			label(g, I18n.t("menu.arena"), l, r, y);
+			y += 12;
+			float tw = (r - l - 20) / 3f;
+			Arena.Preset[] presets = Arena.Preset.values();
+			for (int i = 0; i < presets.length; i++) {
+				Arena.Preset p = presets[i];
+				int slot = rtl ? presets.length - 1 - i : i;
+				float x = l + slot * (tw + 10);
+				thumb(g, p, x, y, tw, 66);
+				Paint.text(g, I18n.t("arena." + p.name()), Theme.font(14f), p == arena ? Theme.TEXT : Theme.TEXT_2,
+						x, x + tw, y + 66 + 22, 0);
+				hot.add("arena" + i, x - 3, y - 3, tw + 6, 96, () -> selectArena(p));
 			}
+			y += 66 + 34;
+			Paint.paragraph(g, I18n.t("arena." + arena.name() + ".desc"), Theme.font(13f), Theme.TEXT_2, l, r, y, 19);
 
-			@Override
-			public void mouseEntered(MouseMotionEvent event, Spatial t, Spatial capture) {
-				hover.changed(true);
-			}
+			// כפתור התחלה, ומתחתיו מצב ה-AI ובורר השפה
+			float fy = h - 26 - 30;
+			float by = fy - 16 - 54;
+			boolean ready = selectedCount() > 0;
+			boolean hov = hot.isHover("start") && ready;
+			Paint.round(g, l, by, r - l, 54, 13, ready ? (hov ? Theme.PRIMARY_HOVER : Theme.PRIMARY) : Theme.FILL);
+			String label = ready
+					? I18n.t("menu.start", I18n.casualties(selectedCount()), I18n.t("arena." + arena.name()))
+					: I18n.t("menu.choose");
+			Paint.text(g, label, Theme.font(ready ? Weight.SEMIBOLD : Weight.REGULAR, 16f),
+					ready ? Color.WHITE : Theme.TEXT_MUTED, l, r, by + 33, 0);
+			hot.add("start", l, by, r - l, 54, MainMenuScreen.this::start);
 
-			@Override
-			public void mouseExited(MouseMotionEvent event, Spatial t, Spatial capture) {
-				hover.changed(false);
+			// מצב AI
+			Color dotC = aiEnabled ? Theme.MONITOR : Theme.TEXT_MUTED;
+			String ai = I18n.t(aiEnabled ? "menu.aiOn" : "menu.aiOff");
+			Font small = Theme.font(12f);
+			g.setFont(small);
+			float aiW = ui.kit.Text.width(g, ai);
+			float dotX = rtl ? r - 4 : l + 4;
+			if (aiEnabled) {
+				Paint.dot(g, dotX, fy + 15, 6.5f, Theme.alpha(Theme.MONITOR, 0.18f));
 			}
-		});
+			Paint.dot(g, dotX, fy + 15, 3.5f, dotC);
+			float ax = rtl ? r - 16 - aiW : l + 16;
+			Paint.text(g, ai, small, Theme.TEXT_2, ax, ax + aiW, fy + 19, -1);
+
+			// בורר שפה - בקצה השני
+			String he = I18n.t("lang.he"), en = I18n.t("lang.en");
+			g.setFont(small);
+			float hw = g.getFontMetrics().stringWidth(he) + 24, ew = g.getFontMetrics().stringWidth(en) + 24;
+			float tW = hw + ew + 6, tx = rtl ? l : r - tW;
+			Paint.round(g, tx, fy, tW, 30, 15, Theme.FILL);
+			boolean isHe = I18n.lang() == Lang.HE;
+			Paint.round(g, isHe ? tx + 3 : tx + 3 + hw, fy + 3, isHe ? hw : ew, 24, 12, Theme.FILL_SELECTED);
+			if (!isHe && hot.isHover("he")) {
+				Paint.round(g, tx + 3, fy + 3, hw, 24, 12, Theme.FILL);
+			}
+			if (isHe && hot.isHover("en")) {
+				Paint.round(g, tx + 3 + hw, fy + 3, ew, 24, 12, Theme.FILL);
+			}
+			Paint.ltr(g, he, small, isHe ? Theme.TEXT : Theme.TEXT_2, tx + 3 + 12, fy + 19);
+			Paint.ltr(g, en, small, isHe ? Theme.TEXT_2 : Theme.TEXT, tx + 3 + hw + 12, fy + 19);
+			hot.add("he", tx, fy, hw + 3, 30, () -> setLang(Lang.HE));
+			hot.add("en", tx + 3 + hw, fy, ew + 3, 30, () -> setLang(Lang.EN));
+		}
+
+		private void label(Graphics2D g, String s, float l, float r, float y) {
+			Paint.text(g, s, Theme.font(13f), Theme.TEXT_MUTED, l, r, y, -1);
+		}
+
+		private void option(Graphics2D g, Scenario s, String name, String detail, float l, float r, float y) {
+			boolean on = scenario == s, hov = hot.isHover(s.name());
+			card(g, l, y, r - l, 58, on, hov);
+			boolean rtl = I18n.rtl();
+			float iconX = rtl ? r - 16 - 34 : l + 16;
+			Paint.round(g, iconX, y + 12, 34, 34, 10, Theme.FILL);
+			people(g, iconX + 17, y + 29, s == Scenario.MCI ? 3 : 1);
+			float nameL = rtl ? l + 16 : iconX + 34 + 14, nameR = rtl ? iconX - 14 : r - 16;
+			Paint.text(g, name, Theme.font(Weight.MEDIUM, 17f), Theme.TEXT, nameL, nameR, y + 35, -1);
+			radio(g, rtl ? l + 16 + 9 : r - 16 - 9, y + 29, on);
+			float dl = rtl ? l + 44 : l, dr = rtl ? r : r - 44;
+			Paint.text(g, detail, Theme.font(13f), Theme.TEXT_2, dl, dr, y + 34, 1);
+			hot.add(s.name(), l, y, r - l, 58, () -> select(s));
+		}
+
+		private void custom(Graphics2D g, float l, float r, float y) {
+			boolean on = scenario == Scenario.CUSTOM, hov = hot.isHover("CUSTOM");
+			card(g, l, y, r - l, 58, on, hov);
+			hot.add("CUSTOM", l, y, r - l, 58, () -> select(Scenario.CUSTOM));
+			boolean rtl = I18n.rtl();
+			float iconX = rtl ? r - 16 - 34 : l + 16;
+			Paint.round(g, iconX, y + 12, 34, 34, 10, Theme.FILL);
+			sliders(g, iconX + 17, y + 29);
+			float nameL = rtl ? l + 16 : iconX + 48, nameR = rtl ? iconX - 14 : r - 16;
+			Paint.text(g, I18n.t("menu.custom"), Theme.font(Weight.MEDIUM, 17f), Theme.TEXT, nameL, nameR, y + 35,
+					-1);
+			// מונה בצורת גלולה: [-] 5 פצועים [+] בצד הסוף
+			float sw = 34 + 82 + 34, sx = rtl ? l + 14 : r - 14 - sw, sy = y + 12;
+			Paint.round(g, sx, sy, sw, 34, 17, Theme.FILL);
+			String minusId = rtl ? "plus" : "minus", plusId = rtl ? "minus" : "plus";
+			stepBtn(g, sx + 3, sy + 3, rtl ? "+" : "−", hot.isHover(minusId));
+			stepBtn(g, sx + sw - 31, sy + 3, rtl ? "−" : "+", hot.isHover(plusId));
+			Paint.text(g, I18n.casualties(customCount), Theme.font(13f), Theme.TEXT, sx + 34, sx + sw - 34, sy + 22,
+					0);
+			hot.add(minusId, sx, sy, 34, 34, () -> adjustCustom(rtl ? 1 : -1));
+			hot.add(plusId, sx + sw - 34, sy, 34, 34, () -> adjustCustom(rtl ? -1 : 1));
+		}
+
+		private void stepBtn(Graphics2D g, float x, float y, String s, boolean hov) {
+			Paint.dot(g, x + 14, y + 14, 14, hov ? Theme.FILL_SELECTED : Theme.FILL_HOVER);
+			Paint.text(g, s, Theme.font(17f), Theme.TEXT, x, x + 28, y + 20, 0);
+		}
+
+		private void card(Graphics2D g, float x, float y, float w, float h, boolean on, boolean hov) {
+			Paint.round(g, x, y, w, h, 12, on ? new Color(255, 255, 255, 18) : hov ? Theme.FILL : new Color(255, 255, 255, 6));
+			Paint.roundStroke(g, x, y, w, h, 12, on ? new Color(236, 232, 222, 90) : new Color(255, 255, 255, 16), 1f);
+		}
+
+		private void radio(Graphics2D g, float cx, float cy, boolean on) {
+			g.setStroke(new java.awt.BasicStroke(1.5f));
+			g.setColor(on ? Theme.PRIMARY : new Color(255, 255, 255, 64));
+			g.draw(new java.awt.geom.Ellipse2D.Float(cx - 9, cy - 9, 18, 18));
+			if (on) {
+				Paint.dot(g, cx, cy, 5, Theme.PRIMARY);
+			}
+		}
+
+		private void thumb(Graphics2D g, Arena.Preset p, float x, float y, float w, float h) {
+			boolean on = p == arena;
+			if (on) {
+				Paint.round(g, x - 4, y - 4, w + 8, h + 8, 14, Theme.TEXT);
+				Paint.round(g, x - 2, y - 2, w + 4, h + 4, 12, new Color(20, 24, 18));
+			}
+			Image img = thumbs[p.ordinal()];
+			java.awt.Shape old = g.getClip();
+			g.clip(new RoundRectangle2D.Float(x, y, w, h, 22, 22));
+			if (img != null) {
+				int iw = img.getWidth(null), ih = img.getHeight(null);
+				float scale = Math.max(w / iw, h / ih);
+				float dw = iw * scale, dh = ih * scale;
+				g.drawImage(img, Math.round(x + (w - dw) / 2), Math.round(y + (h - dh) / 2), Math.round(dw),
+						Math.round(dh), null);
+			} else {
+				g.setColor(Theme.FILL);
+				g.fill(new RoundRectangle2D.Float(x, y, w, h, 22, 22));
+			}
+			g.setClip(old);
+			if (!on) {
+				Paint.roundStroke(g, x, y, w, h, 11, Theme.HAIRLINE, 1f);
+			}
+		}
+
+		private void people(Graphics2D g, float cx, float cy, int n) {
+			g.setColor(Theme.TEXT_2);
+			float[] xs = n == 3 ? new float[] { -6, 0, 6 } : new float[] { 0 };
+			for (float dx : xs) {
+				float s = n == 3 ? 0.8f : 1f;
+				g.fill(new java.awt.geom.Ellipse2D.Float(cx + dx - 2.5f * s, cy - 8 * s, 5 * s, 5 * s));
+				g.fill(new RoundRectangle2D.Float(cx + dx - 4 * s, cy - 1.5f * s, 8 * s, 8 * s, 6 * s, 6 * s));
+			}
+		}
+
+		private void sliders(Graphics2D g, float cx, float cy) {
+			g.setColor(Theme.TEXT_2);
+			g.setStroke(new java.awt.BasicStroke(1.6f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+			for (int i = -1; i <= 1; i++) {
+				g.drawLine(Math.round(cx - 6), Math.round(cy + i * 4), Math.round(cx + 6), Math.round(cy + i * 4));
+			}
+			Paint.dot(g, cx + 3, cy - 4, 2.2f, Theme.TEXT_2);
+			Paint.dot(g, cx - 3, cy + 4, 2.2f, Theme.TEXT_2);
+		}
 	}
 
-	// ------------------------------------------------------------ arena copy
+	private final class Keys extends CanvasSprite {
+		Keys() {
+			super(assetManager, "MenuKeys", KEYS_W, KEYS_H);
+		}
 
-	private static String backgroundFor(Arena.Preset p) {
+		@Override
+		protected void paint(Graphics2D g) {
+			int w = width(), h = height();
+			Paint.round(g, 0, 0, w, h, 16, new Color(20, 24, 18, 204));
+			Paint.roundStroke(g, 0, 0, w, h, 16, Theme.HAIRLINE, 1f);
+			float l = 18, r = w - 18;
+			Paint.text(g, I18n.t("menu.keys"), Theme.font(13f), Theme.TEXT_MUTED, l, r, 30, -1);
+			String[][] rows = { { "W", "A", "S", "D", I18n.t("menu.key.move") },
+					{ I18n.t("menu.key.lmb"), I18n.t("menu.key.vitals") }, { I18n.t("menu.key.rmb"), I18n.t("menu.key.treat") },
+					{ "I", I18n.t("menu.key.kit") }, { "F", I18n.t("menu.key.end") } };
+			boolean rtl = I18n.rtl();
+			float y = 50;
+			Font capF = Theme.font(11f);
+			for (String[] row : rows) {
+				// מקשים בעמודה של 84 פיקסלים בצד ההתחלה, והתיאור אחריה
+				float cx = rtl ? r : l;
+				for (int i = 0; i < row.length - 1; i++) {
+					g.setFont(capF);
+					float cw = ui.kit.Text.width(g, row[i]) + 14;
+					float x0 = rtl ? cx - cw : cx;
+					Paint.round(g, x0, y, cw, 20, 6, Theme.FILL_HOVER);
+					Paint.roundStroke(g, x0, y, cw, 20, 6, new Color(255, 255, 255, 30), 1f);
+					Paint.text(g, row[i], capF, Theme.TEXT, x0, x0 + cw, y + 14, 0);
+					cx += rtl ? -(cw + 3) : cw + 3;
+				}
+				float tl = rtl ? l : l + 96, tr = rtl ? r - 96 : r;
+				Paint.text(g, row[row.length - 1], Theme.font(13f), Theme.TEXT_SOFT, tl, tr, y + 15, -1);
+				y += 28;
+			}
+		}
+	}
+
+	private static void cross(Graphics2D g, float cx, float cy, float size) {
+		float a = size / 2f, b = size * 0.15f;
+		Path2D p = new Path2D.Float();
+		p.moveTo(cx - b, cy - a);
+		p.lineTo(cx + b, cy - a);
+		p.lineTo(cx + b, cy - b);
+		p.lineTo(cx + a, cy - b);
+		p.lineTo(cx + a, cy + b);
+		p.lineTo(cx + b, cy + b);
+		p.lineTo(cx + b, cy + a);
+		p.lineTo(cx - b, cy + a);
+		p.lineTo(cx - b, cy + b);
+		p.lineTo(cx - a, cy + b);
+		p.lineTo(cx - a, cy - b);
+		p.lineTo(cx - b, cy - b);
+		p.closePath();
+		g.setColor(Color.WHITE);
+		g.fill(p);
+	}
+
+	/** לוגו המוצר (צלב בריבוע אדום עגול), גם למסכים אחרים. */
+	public static void drawLogo(Graphics2D g, float x, float y, float size) {
+		Paint.round(g, x, y, size, size, size * 0.28f, Theme.PRIMARY);
+		cross(g, x + size / 2f, y + size / 2f, size * 0.44f);
+	}
+
+	static String backgroundFor(Arena.Preset p) {
 		return "MenuBackground/arena_" + p.name().toLowerCase() + ".jpg";
 	}
 
-	private static String title(Arena.Preset p) {
-		return switch (p) {
-			case DAY -> "Day";
-			case DUSK -> "Dusk";
-			case NIGHT -> "Night";
-		};
-	}
-
-	private static String describe(Arena.Preset p) {
-		return switch (p) {
-			case DAY -> "Midday sun over open desert.";
-			case DUSK -> "Low sun, long shadows, warm haze.";
-			case NIGHT -> "Dark. Your red headlamp lights only what's close.";
-		};
-	}
-
-	private static ColorRGBA srgb(int hex, float alpha) {
-		return new ColorRGBA().setAsSrgb(((hex >> 16) & 255) / 255f, ((hex >> 8) & 255) / 255f, (hex & 255) / 255f,
-				alpha);
-	}
-
-	// ------------------------------------------------------------ lifecycle
+	// ---------------------------------------------------------------- מחזור חיים
 
 	public void update(float tpf) {
 		background.update(tpf);
@@ -399,10 +556,20 @@ public class MainMenuScreen {
 	}
 
 	public void hide() {
+		shown = false;
+		if (pointer != null) {
+			pointer.remove(this);
+		}
 		guiNode.detachChild(root);
 		background.detachFrom(guiNode);
 		if (fadingIn != null) {
 			fadingIn.detachFrom(guiNode);
+			fadingIn = null;
 		}
+	}
+
+	/** התמונה הממוזערת של זירה, לשימוש במסכים אחרים (מסך הטעינה). */
+	public static String backgroundPath(Arena.Preset p) {
+		return backgroundFor(p);
 	}
 }

@@ -75,6 +75,11 @@ public abstract class CanvasSprite {
 		return picture.getLocalTranslation().y;
 	}
 
+	/** ה-Spatial עצמו (למשל כדי לחבר אליו מאזין עכבר של Lemur). */
+	public com.jme3.scene.Spatial spatial() {
+		return picture;
+	}
+
 	public void attachTo(Node gui) {
 		if (picture.getParent() != gui) {
 			gui.attachChild(picture);
