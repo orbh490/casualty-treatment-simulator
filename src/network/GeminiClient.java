@@ -85,7 +85,7 @@ public class GeminiClient {
 
 	public String generate(Request req) throws IOException {
 		String body = buildPayload(req).toString();
-		HttpResult res = post(body);
+		HttpResult res = postWithRetries(body);
 		if (res.code == 429) {
 			long waitMs = retryDelayMs(res.body);
 			if (waitMs > MAX_RETRY_WAIT_MS) {
@@ -93,16 +93,10 @@ public class GeminiClient {
 			}
 			System.out.println("[GEMINI] 429 - retrying once in " + waitMs / 1000.0 + "s");
 			sleep(waitMs);
-			res = post(body);
+			res = postWithRetries(body);
 			if (res.code == 429) {
 				throw new RateLimitException("Gemini quota exhausted");
 			}
-		}
-		if (res.code == 503) {
-			// "model overloaded" זמני בצד של Google; ניסיון אחד נוסף בדרך כלל עובר
-			System.out.println("[GEMINI] 503 - retrying once in 2s");
-			sleep(2_000);
-			res = post(body);
 		}
 		if (res.code < 200 || res.code > 299) {
 			throw new IOException("שגיאה מהשרת (" + res.code + "): " + res.body);
@@ -131,6 +125,38 @@ public class GeminiClient {
 			throw new IOException("empty response (finishReason=" + finish + ")");
 		}
 		return text.toString();
+	}
+
+	/** המתנות בין ניסיונות חוזרים בתקלה זמנית (503/500/502/504 או ניתוק רשת). */
+	private static final long[] BACKOFF_MS = { 2_000, 4_000, 8_000 };
+
+	/**
+	 * עומס זמני בצד של Google ("model overloaded") עובר בדרך כלל תוך שניות, אבל
+	 * ניסיון אחד אחרי 2 שניות לא הספיק (2 מ-46 קריאות נכשלו בבדיקה). עד 3 ניסיונות
+	 * נוספים עם המתנה כפולה כל פעם - כ-14 שניות לכל היותר.
+	 */
+	private HttpResult postWithRetries(String body) throws IOException {
+		for (int attempt = 0;; attempt++) {
+			HttpResult res;
+			try {
+				res = post(body);
+			} catch (IOException e) {
+				if (attempt >= BACKOFF_MS.length) {
+					throw e;
+				}
+				System.out.println("[GEMINI] " + e.getClass().getSimpleName() + " - retry " + (attempt + 1) + " in "
+						+ BACKOFF_MS[attempt] / 1000 + "s");
+				sleep(BACKOFF_MS[attempt]);
+				continue;
+			}
+			boolean transient_ = res.code == 500 || res.code == 502 || res.code == 503 || res.code == 504;
+			if (!transient_ || attempt >= BACKOFF_MS.length) {
+				return res;
+			}
+			System.out.println("[GEMINI] " + res.code + " - retry " + (attempt + 1) + " in " + BACKOFF_MS[attempt] / 1000
+					+ "s");
+			sleep(BACKOFF_MS[attempt]);
+		}
 	}
 
 	private static void sleep(long ms) throws IOException {

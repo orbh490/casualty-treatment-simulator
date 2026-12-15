@@ -21,6 +21,10 @@ public class Patient {
 	private boolean stabilized = false; // ה-AI קבע שהמצב התייצב - עוצר הידרדרות
 	private boolean triageLocked = false; // החובש בחר סיווג ידנית - המערכת לא דורסת אותו
 	private boolean evacuated = false; // הפצוע פונה מהזירה ע"י החובש
+	// מה החובש כבר עשה לפצוע הזה ומה ה-AI קבע, בשורות קצרות - נשלח בכל קריאת טיפול
+	// כדי שה-AI לא "ישכח" למשל שכבר הונח חוסם
+	private final java.util.List<String> treatmentHistory = new java.util.ArrayList<>();
+	private static final int HISTORY_SENT = 8;
 
 	// הבנאי מותאם לקריאה של מנוע התלת-ממד
 	public Patient(String name, int heartRate, String bloodPressure, boolean isBleeding, int triagePriority,
@@ -108,11 +112,61 @@ public class Patient {
 				.append(" bleeding=").append(isBleeding ? "active" : "no").append(" stabilized=")
 				.append(stabilized).append(" triage=").append(priorityLabel().split(" ")[0]).append(" state=")
 				.append(state);
+		sb.append(" bleed_type=").append(bleedType(injuryDescription));
 		if (withPrev && aiStatusMessage != null) {
 			String prev = aiStatusMessage.length() > 200 ? aiStatusMessage.substring(0, 200) + "..." : aiStatusMessage;
 			sb.append(" prev=\"").append(prev.replace('"', '\'')).append('"');
 		}
+		synchronized (treatmentHistory) {
+			if (withPrev && !treatmentHistory.isEmpty()) {
+				int from = Math.max(0, treatmentHistory.size() - HISTORY_SENT);
+				sb.append("\nHISTORY (earlier actions on this casualty, oldest first):");
+				for (int i = from; i < treatmentHistory.size(); i++) {
+					sb.append("\n").append(treatmentHistory.get(i));
+				}
+			}
+		}
 		return sb.toString();
+	}
+
+	/**
+	 * רושם טיפול שדווח ואת מה שה-AI קבע עליו. נקרא מ-AiTreatmentService לפני
+	 * שהתוצאה מוחלת, כך שגם הקריאה הבאה לאותו פצוע רואה אותו.
+	 */
+	public void recordTreatment(String treatment, AiTreatmentOutcome o) {
+		String tx = treatment.replace('"', '\'').replace('\n', ' ').strip();
+		if (tx.length() > 90) {
+			tx = tx.substring(0, 90) + "...";
+		}
+		String verdict = o.notEvaluated() ? "not evaluated (system error - the action was still performed)"
+				: "item=" + o.itemUsed() + " bleeding_controlled=" + (o.bleedingStopped() ? "yes" : "no")
+						+ " stabilized=" + (o.stabilized() ? "yes" : "no") + (o.evacuated() ? " EVACUATED" : "");
+		synchronized (treatmentHistory) {
+			treatmentHistory.add("#" + (treatmentHistory.size() + 1) + " \"" + tx + "\" -> " + verdict);
+		}
+	}
+
+	/**
+	 * סוג הדימום לפי סוג הפציעה, כי המחרוזת עצמה לא אומרת אם רסיס ברגל מדמם קל או
+	 * פורץ - והמודל בוחר אז במחמיר. massive = עורקי/פורץ (חוסם או Packing),
+	 * minor = נשלט בלחץ ישיר ותחבושת, internal = דימום פנימי שלא נעצר בשטח.
+	 */
+	public static String bleedType(String injury) {
+		String i = injury == null ? "" : injury.toLowerCase();
+		if (i.contains("amputation") || i.contains("arterial") || i.contains("junctional") || i.contains("blast")
+				|| i.contains("open fracture")) {
+			return "massive";
+		}
+		if (i.contains("shrapnel")) {
+			return "minor";
+		}
+		if (i.contains("abdomen")) {
+			return "internal";
+		}
+		if (i.contains("chest") || i.contains("pneumothorax")) {
+			return "chest-wound";
+		}
+		return "none";
 	}
 
 	/** מדדים גולמיים בלבד - זמין תמיד, גם אחרי שהתקבלה תגובת AI (בניגוד ל-getStatusText). */

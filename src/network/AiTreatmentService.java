@@ -39,10 +39,17 @@ public class AiTreatmentService {
 			+ "message: in English only, never Hebrew (the game display cannot render Hebrew) - a short "
 			+ "description of the patient's new medical state.\n"
 			+ "item: שם הפריט מהציוד שבו השתמש החובש, בדיוק כפי שהוא ברשימה, או none אם לא השתמש בפריט.\n"
-			+ "bleeding_stopped: האם הטיפול עצר דימום פעיל.\n"
+			+ "bleeding_stopped: האם אחרי הפעולה הזאת אין דימום חיצוני שלא נשלט. אם ב-HISTORY הדימום כבר "
+			+ "נשלט (למשל חוסם שהונח) והפעולה הנוכחית לא מבטלת את זה, השאר true. דימום פנימי (bleed_type=internal) "
+			+ "לא נעצר בשטח ולכן false.\n"
 			+ "stabilized: האם מצב הפצוע התייצב ולא ימשיך להידרדר.\n"
-			+ "evacuated: true רק אם החובש דיווח במפורש שהוא מפנה, מוציא או מעביר את הפצוע מהזירה "
-			+ "(גם בניסוח אחר שמעיד על כך).\n"
+			+ "evacuated: עובדה ולא שיפוט - true בכל פעם שהחובש דיווח שהוא מפנה, מוציא או מעביר את הפצוע "
+			+ "מהזירה (גם בניסוח אחר), גם אם הטיפול עד עכשיו שגוי או שיש דימום פעיל. אם הפינוי מוקדם מדי, "
+			+ "כתוב את זה ב-message; השיפוט עצמו שייך לתחקיר.\n"
+			+ "CASUALTY כולל bleed_type: massive = דימום פורץ/עורקי, minor = דימום קל שנשלט בלחץ ישיר "
+			+ "ותחבושת, internal = דימום פנימי, chest-wound = פצע חזה, none = בלי דימום חיצוני. HISTORY הוא מה "
+			+ "שהחובש כבר עשה לפצוע הזה; מה שנקבע שם נשאר נכון אלא אם הפעולה החדשה משנה אותו. "
+			+ "שורה שמסומנת not evaluated היא תקלת מערכת: הפעולה בוצעה, אבל לא נשפטה.\n"
 			+ "duration_seconds: 2-15, not a real medical time - a relative pacing number for how long this "
 			+ "action should feel compared to others (a tourniquet is quick, a longer procedure gets more).\n"
 			+ "רשימת הציוד: " + String.join(", ", ITEM_NAMES);
@@ -52,7 +59,9 @@ public class AiTreatmentService {
 			+ "(military casualty-care scheme), not by general medical knowledge. A treatment that is not the "
 			+ "module's correct ACTION for this injury, or that matches a CRITICAL_ERRORS line, does not work: "
 			+ "bleeding_stopped=false and stabilized=false, and message says in English what went wrong. "
-			+ "bleeding_stopped=true only when the module says that action controls this bleed. "
+			+ "This rule never applies to evacuated, which only reflects whether the medic reported moving "
+			+ "the casualty off the scene. Use bleed_type to pick the module's case: a minor bleed is "
+			+ "controlled by direct pressure + personal dressing; a massive limb bleed needs a tourniquet. "
 			+ "Item names in the modules are the exact inventory names.";
 
 	private static final JsonObject TREATMENT_SCHEMA = treatmentSchema();
@@ -94,7 +103,16 @@ public class AiTreatmentService {
 			+ "ומתחתיה 1-4 שורות שמתחילות ב-\"- \":\n"
 			+ "נקודות לשימור\nנקודות לשיפור\nטריאז' וסדר פינוי\nטעויות קריטיות מול הפרוטוקול\n"
 			+ "בטריאז' העריך האם סדר הטיפול והפינוי התאים לחומרת הפציעות (פינוי פצוע קל לפני פצוע קריטי "
-			+ "שמדמם הוא טעות). ציין זמנים בשניות מתחילת התרגיל. אם אין טעויות קריטיות כתוב \"לא נמצאו\".";
+			+ "שמדמם הוא טעות). אם אין טעויות קריטיות כתוב \"לא נמצאו\".\n"
+			+ "כללים מחייבים:\n"
+			+ "- t הוא תמיד שניות מתחילת התרגיל. כתוב זמן רק בצורה \"t=45 שניות\", אף פעם לא \"דקה 45\" ולא \"0:45\".\n"
+			+ "- הסתמך רק על מה שכתוב ביומן. אל תמציא פעולות, מחדלים או טעויות. מה שכתוב ב-tx (למשל "
+			+ "\"רושם את השעה\") בוצע.\n"
+			+ "- שורה עם NOT-EVALUATED היא תקלת תקשורת של המערכת: הפעולה בוצעה ולא נשפטה. אל תייחס "
+			+ "אותה לחובש ואל תסיק ממנה שהפעולה לא נעשתה.\n"
+			+ "- bleed_after הוא מצב הדימום אחרי הפעולה. אחרי שדימום נשלט הוא נשאר נשלט, אלא אם כתוב אחרת.\n"
+			+ "- כתוב בעברית תקנית ובדוק כל מילה. מונחים: דימום, דימומים, חוסם עורקים, קריטי, טריאז', "
+			+ "פינוי, נתיב אוויר, הלם.";
 
 	// בתחקיר המודולים המלאים (כולל DEBRIEF), גם אם בקריאות הטיפול הורדו שורות התחקיר
 	private static final String DEBRIEF_PROTOCOL_RULES = "שפוט אך ורק לפי מודולי הפרוטוקול שלהלן (סכמת הטיפול "
@@ -139,11 +157,11 @@ public class AiTreatmentService {
 		if (!IN_FLIGHT.add(patient.getId())) {
 			onDurationKnown.accept(2.0);
 			// הודעה זו מוצגת בפאנל ה-AI ב-HUD (Lemur, פונט בלי גליפים בעברית) - חייבת אנגלית
-			callback.onResult(new AiTreatmentOutcome("Still evaluating the previous treatment for this casualty.",
-					"none", false, false, false));
+			callback.onResult(AiTreatmentOutcome.notEvaluated("Still evaluating the previous treatment for this casualty."));
 			return;
 		}
 		AiCallback done = outcome -> {
+			patient.recordTreatment(treatment, outcome); // לפני השחרור, כדי שהקריאה הבאה תראה אותו
 			IN_FLIGHT.remove(patient.getId());
 			callback.onResult(outcome);
 		};
@@ -155,8 +173,7 @@ public class AiTreatmentService {
 		if (!aiEnabled) {
 			onDurationKnown.accept(2.0);
 			// הודעה זו מוצגת בפאנל ה-AI ב-HUD (Lemur, פונט בלי גליפים בעברית) - חייבת אנגלית
-			callback.onResult(new AiTreatmentOutcome("AI is off - treatment logged but not evaluated.", "none",
-					false, false, false));
+			callback.onResult(AiTreatmentOutcome.notEvaluated("AI is off - treatment logged but not evaluated."));
 			return;
 		}
 		long startMs = System.currentTimeMillis();
@@ -202,8 +219,8 @@ public class AiTreatmentService {
 			} catch (GeminiClient.RateLimitException e) {
 				System.out.println("[GEMINI] " + e.getMessage());
 				// הודעה זו מוצגת בפאנל ה-AI ב-HUD (Lemur, פונט בלי גליפים בעברית) - חייבת אנגלית
-				callback.onResult(new AiTreatmentOutcome(
-						"AI quota reached - wait a minute and report the treatment again.", "none", false, false, false));
+				callback.onResult(AiTreatmentOutcome
+						.notEvaluated("AI quota reached - wait a minute and report the treatment again."));
 			} catch (Exception e) {
 				System.out.println("שגיאה בתקשורת מול ה-API:");
 				e.printStackTrace();
@@ -211,8 +228,7 @@ public class AiTreatmentService {
 				// בשקט והשחקן לא מבין שהוא צריך לנסות שוב
 				// הודעה זו מוצגת בפאנל ה-AI ב-HUD (Lemur, פונט בלי גליפים בעברית) - חייבת אנגלית
 				callback.onResult(
-						new AiTreatmentOutcome("AI communication error - please try again in a moment.", "none",
-								false, false, false));
+						AiTreatmentOutcome.notEvaluated("AI communication error - please try again in a moment."));
 			}
 		}).start();
 	}

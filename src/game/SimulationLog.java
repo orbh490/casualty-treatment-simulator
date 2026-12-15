@@ -23,12 +23,17 @@ public class SimulationLog {
 	}
 
 	public void treatment(int t, String patientId, String treatment, AiTreatmentOutcome o) {
+		if (o.notEvaluated()) {
+			// תקלת מערכת (רשת, מכסה, AI כבוי): הפעולה דווחה ובוצעה, רק לא נשפטה
+			record(t, patientId + " tx=\"" + quote(treatment) + "\" NOT-EVALUATED (system error, not the medic's fault)");
+			return;
+		}
 		String msg = o.message() == null ? "" : o.message();
 		if (msg.length() > MAX_MESSAGE) {
 			msg = msg.substring(0, MAX_MESSAGE) + "...";
 		}
-		record(t, patientId + " tx=\"" + quote(treatment) + "\" item=" + o.itemUsed() + " bleed="
-				+ (o.bleedingStopped() ? "stopped" : "not-stopped") + " stab=" + (o.stabilized() ? "yes" : "no")
+		record(t, patientId + " tx=\"" + quote(treatment) + "\" item=" + o.itemUsed() + " bleed_after="
+				+ (o.bleedingStopped() ? "controlled" : "active") + " stab=" + (o.stabilized() ? "yes" : "no")
 				+ (o.evacuated() ? " EVACUATED" : "") + " result=\"" + quote(msg) + "\"");
 	}
 
@@ -45,7 +50,8 @@ public class SimulationLog {
 	}
 
 	public String buildDebriefInput(Collection<Patient> patients) {
-		StringBuilder sb = new StringBuilder("EVENTS (t = seconds from start):\n");
+		StringBuilder sb = new StringBuilder(
+				"EVENTS (t = seconds from start; bleed_after = bleeding state after the action):\n");
 		if (entries.isEmpty()) {
 			sb.append("(no actions)\n");
 		}
