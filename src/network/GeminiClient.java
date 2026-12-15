@@ -111,11 +111,26 @@ public class GeminiClient {
 		JsonObject json = JsonParser.parseString(res.body).getAsJsonObject();
 		TokenMeter.record(req.kind(), json);
 		JsonObject candidate = json.getAsJsonArray("candidates").get(0).getAsJsonObject();
-		if (candidate.has("finishReason") && "MAX_TOKENS".equals(candidate.get("finishReason").getAsString())) {
-			System.out.println("[GEMINI] " + req.kind() + " hit maxOutputTokens=" + req.maxOutputTokens());
+		String finish = candidate.has("finishReason") ? candidate.get("finishReason").getAsString() : "?";
+		if (!"STOP".equals(finish)) {
+			System.out.println("[GEMINI] " + req.kind() + " finishReason=" + finish + " (maxOutputTokens="
+					+ req.maxOutputTokens() + ")");
 		}
-		return candidate.getAsJsonObject("content").getAsJsonArray("parts").get(0).getAsJsonObject().get("text")
-				.getAsString();
+		// תשובה ארוכה יכולה להגיע בכמה parts; מחברים את כולם (חוץ מחלקי "מחשבה")
+		StringBuilder text = new StringBuilder();
+		if (candidate.has("content") && candidate.getAsJsonObject("content").has("parts")) {
+			for (var el : candidate.getAsJsonObject("content").getAsJsonArray("parts")) {
+				JsonObject part = el.getAsJsonObject();
+				boolean thought = part.has("thought") && part.get("thought").getAsBoolean();
+				if (!thought && part.has("text")) {
+					text.append(part.get("text").getAsString());
+				}
+			}
+		}
+		if (text.length() == 0) {
+			throw new IOException("empty response (finishReason=" + finish + ")");
+		}
+		return text.toString();
 	}
 
 	private static void sleep(long ms) throws IOException {

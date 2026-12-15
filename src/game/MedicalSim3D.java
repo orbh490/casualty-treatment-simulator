@@ -10,10 +10,13 @@ import model.MedicalInventory;
 import model.Patient;
 import network.AiTreatmentService;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 
 import knowledge.KnowledgePack;
 import ui.DebriefWindow;
+import ui.LoadingPanel;
 import ui.StartupWindow;
 import ui.InventoryWindow;
 
@@ -40,6 +43,7 @@ public class MedicalSim3D extends SimpleApplication {
 	/** חבילת הידע שנטענה במסך הפתיחה (ריקה אם אין). בשימוש בקריאות ה-AI. */
 	private KnowledgePack knowledgePack = KnowledgePack.empty("not loaded");
 	private KnowledgePack.Scenario scenario;
+	private final Set<String> loggedDeaths = new HashSet<>();
 
 	public static void main(String[] args) {
 		// מסך פתיחה: טוען ובודק את חבילת הידע ואת החיבור ל-Gemini לפני שחלון המשחק עולה
@@ -117,7 +121,7 @@ public class MedicalSim3D extends SimpleApplication {
 		List<String> injuries = new ArrayList<>();
 		patientRegistry.all().forEach(p -> injuries.add(p.getInjuryDescription()));
 		scenario = knowledgePack.forInjuries(injuries);
-		AiTreatmentService.setScenarioKnowledge(scenario.text());
+		AiTreatmentService.setScenarioKnowledge(scenario.text(), knowledgePack.fullText(scenario.modules()));
 		System.out.println("[KNOWLEDGE] scenario modules " + scenario.modules() + " ~" + scenario.estimatedTokens()
 				+ " tokens" + (scenario.debriefTrimmed() ? " (debrief lines trimmed)" : "")
 				+ (scenario.unmappedInjuries().isEmpty() ? "" : " unmapped " + scenario.unmappedInjuries()));
@@ -144,6 +148,11 @@ public class MedicalSim3D extends SimpleApplication {
 			hud.updateTimer(totalSecondsElapsed);
 
 			patientRegistry.tick();
+			for (Patient p : patientRegistry.all()) {
+				if (p.isDead() && loggedDeaths.add(p.getId())) {
+					simulationLog.death(totalSecondsElapsed, p.getId());
+				}
+			}
 
 			if (currentViewedPatient != null) {
 				hud.showPatientText(currentViewedPatient.getVitalsText());
@@ -156,6 +165,10 @@ public class MedicalSim3D extends SimpleApplication {
 		InventoryWindow invWindow = new InventoryWindow(inventory);
 		invWindow.setLocationRelativeTo(null);
 		invWindow.setVisible(true);
+	}
+
+	void logTriage(String patientId, int priority) {
+		simulationLog.triage(totalSecondsElapsed, patientId, priority);
 	}
 
 	void setCurrentViewedPatient(Patient patient) {
@@ -195,9 +208,7 @@ public class MedicalSim3D extends SimpleApplication {
 						}
 
 						// תיעוד הפעולה לטובת התחקיר
-						simulationLog.record(totalSecondsElapsed,
-								String.format("פצוע %s קיבל טיפול: %s. סטטוס בעקבות הטיפול: %s", patientId, treatment,
-										outcome.message()));
+						simulationLog.treatment(totalSecondsElapsed, patientId, treatment, outcome);
 
 						// אם כל הפצועים מפונים/מתים - אין יותר מה לעשות בזירה, מסיימים אוטומטית
 						if (patientRegistry.allResolved()) {
@@ -210,15 +221,33 @@ public class MedicalSim3D extends SimpleApplication {
 	void endSimulation() {
 		String simData = simulationLog.buildDebriefInput(patientRegistry.all());
 
-		// פתיחת חלון התחקיר הגרפי
+		// חלון התחקיר הגרפי, עם אנימציית ההמתנה של מסך הפתיחה
 		DebriefWindow debriefWindow = new DebriefWindow();
 		debriefWindow.setLocationRelativeTo(null);
 		debriefWindow.setVisible(true);
-
-		// קריאה ל-AI במקביל
-		AiTreatmentService.generateDebrief(simData, debriefWindow::setReport);
+		runDebrief(debriefWindow, simData, simulationLog.size(), scenario == null ? 0 : scenario.modules().size());
 
 		// סוגרים את חלון הסימולטור כדי שלא יישאר תקוע מאחורי חלון התחקיר
 		stop();
+	}
+
+	/** קריאת תחקיר אחת; גם "נסה שוב" מגיע לכאן (אחרי שהמשחק כבר נסגר). */
+	public static void runDebrief(DebriefWindow window, String simData, int events, int modules) {
+		window.showLoading();
+		LoadingPanel steps = window.loading();
+		steps.ok(0, events + " אירועים");
+		steps.ok(1, modules > 0 ? modules + " מודולים" : "בלי חבילת ידע");
+		steps.start(2);
+		AiTreatmentService.generateDebrief(simData, new AiTreatmentService.AiDebriefCallback() {
+			@Override
+			public void onReport(String report) {
+				window.showReport(report);
+			}
+
+			@Override
+			public void onError(String message) {
+				window.showError(message, simData, () -> runDebrief(window, simData, events, modules));
+			}
+		});
 	}
 }

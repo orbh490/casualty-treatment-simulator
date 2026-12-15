@@ -100,6 +100,7 @@ public class SimInputController implements ActionListener {
 					}
 					if (triage != 0) {
 						patient.setManualTriage(triage);
+						sim.logTriage(patientId, triage);
 					}
 					sim.showPatientStatus(patient);
 					if (!treatment.isEmpty()) {

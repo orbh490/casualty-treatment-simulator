@@ -23,8 +23,11 @@ public class AiTreatmentService {
 		void onResult(AiTreatmentOutcome outcome);
 	}
 
+	/** תוצאת התחקיר: טקסט, או כשל עם הודעה קצרה (החלון מציג אז יומן גולמי ו"נסה שוב"). */
 	public interface AiDebriefCallback {
-		void onResult(String report);
+		void onReport(String report);
+
+		void onError(String message);
 	}
 
 	/** שמות הציוד המדויקים מהמלאי, ממוינים כדי שההקשר יהיה זהה בכל קריאה. */
@@ -85,11 +88,20 @@ public class AiTreatmentService {
 	}
 
 	private static final String DEBRIEF_SYSTEM = "אתה מדריך רפואה צבאית בכיר המעביר תחקיר לחובש בסיום תרגיל אר\"ן. "
-			+ "תקבל את יומן הפעולות שהחובש ביצע, כולל זמנים ומצבי הפצועים. "
-			+ "כתוב תחקיר מקצועי, קצר וקולע בעברית. הצג נקודות לשימור, נקודות לשיפור, "
-			+ "והערך האם סדר הקדימויות (טריאז') של החובש היה נכון - כולל האם סדר הפינוי של הפצועים "
-			+ "מהזירה (מי פונה ומתי) התאים לחומרת הפציעה שלהם (למשל: פינוי פצוע קל לפני פצוע קריטי "
-			+ "שדימם הוא טעות שיש לציין).";
+			+ "תקבל יומן מקוצר: שורה לכל אירוע (t = שניות מתחילת התרגיל, tx = מה החובש דיווח, result = "
+			+ "התוצאה), ובסוף שורת מצב סופי לכל פצוע. כתוב תחקיר מקצועי, קצר וקולע בעברית, כטקסט רגיל בלי "
+			+ "סימוני Markdown (בלי ** ובלי #). מבנה קבוע, ארבע כותרות בדיוק ובסדר הזה, כל אחת בשורה משלה "
+			+ "ומתחתיה 1-4 שורות שמתחילות ב-\"- \":\n"
+			+ "נקודות לשימור\nנקודות לשיפור\nטריאז' וסדר פינוי\nטעויות קריטיות מול הפרוטוקול\n"
+			+ "בטריאז' העריך האם סדר הטיפול והפינוי התאים לחומרת הפציעות (פינוי פצוע קל לפני פצוע קריטי "
+			+ "שמדמם הוא טעות). ציין זמנים בשניות מתחילת התרגיל. אם אין טעויות קריטיות כתוב \"לא נמצאו\".";
+
+	// בתחקיר המודולים המלאים (כולל DEBRIEF), גם אם בקריאות הטיפול הורדו שורות התחקיר
+	private static final String DEBRIEF_PROTOCOL_RULES = "שפוט אך ורק לפי מודולי הפרוטוקול שלהלן (סכמת הטיפול "
+			+ "הצבאית) ולא לפי ידע רפואי כללי: CRITICAL_ERRORS הן הטעויות הקריטיות, TIME הם יעדי הזמן "
+			+ "בשניות, ו-DEBRIEF הן הנקודות לבדיקה. שמות הציוד הם שמות המלאי במשחק.";
+
+	private static volatile String debriefSystem = DEBRIEF_SYSTEM;
 
 	/** false כשהשחקן בחר במסך הפתיחה "המשך בלי AI": לא פונים לשרת בכלל. */
 	private static volatile boolean aiEnabled = true;
@@ -108,9 +120,15 @@ public class AiTreatmentService {
 	/** פצועים שיש להם קריאת טיפול פתוחה - לא שולחים עוד אחת עד שהיא חוזרת. */
 	private static final Set<String> IN_FLIGHT = ConcurrentHashMap.newKeySet();
 
-	public static void setScenarioKnowledge(String knowledgeText) {
-		treatmentSystem = knowledgeText == null || knowledgeText.isBlank() ? TREATMENT_SYSTEM
-				: TREATMENT_SYSTEM + "\n\n" + PROTOCOL_RULES + "\n\n" + knowledgeText;
+	/**
+	 * treatmentText: מודולי התרחיש לקריאות הטיפול (אולי בלי שורות DEBRIEF);
+	 * debriefText: אותם מודולים במלואם, לתחקיר.
+	 */
+	public static void setScenarioKnowledge(String treatmentText, String debriefText) {
+		treatmentSystem = treatmentText == null || treatmentText.isBlank() ? TREATMENT_SYSTEM
+				: TREATMENT_SYSTEM + "\n\n" + PROTOCOL_RULES + "\n\n" + treatmentText;
+		debriefSystem = debriefText == null || debriefText.isBlank() ? DEBRIEF_SYSTEM
+				: DEBRIEF_SYSTEM + "\n\n" + DEBRIEF_PROTOCOL_RULES + "\n\n" + debriefText;
 	}
 
 	public static void processTreatment(Patient patient, String treatment, MedicalInventory inventory,
@@ -201,20 +219,21 @@ public class AiTreatmentService {
 
 	public static void generateDebrief(String eventLog, AiDebriefCallback callback) {
 		if (!aiEnabled) {
-			callback.onResult("התרגיל רץ בלי AI, ולכן אין תחקיר אוטומטי. יומן האירועים:\n\n" + eventLog);
+			callback.onReport("התרגיל רץ בלי AI, ולכן אין תחקיר אוטומטי. יומן האירועים:\n\n" + eventLog);
 			return;
 		}
 		new Thread(() -> {
 			try {
+				// תחקיר עם כמה פצועים בעברית יכול להגיע ל-1,000 טוקנים; קריאה אחת לתרגיל
 				String report = new GeminiClient().generate(
-						new GeminiClient.Request("debrief", DEBRIEF_SYSTEM, "נתוני האירוע:\n" + eventLog, null, 1024, 0.4));
-				callback.onResult(report);
+						new GeminiClient.Request("debrief", debriefSystem, eventLog, null, 1500, 0.4));
+				callback.onReport(report.strip());
 			} catch (GeminiClient.RateLimitException e) {
-				callback.onResult("מכסת ה-AI נוצלה כרגע, ולכן לא ניתן לכתוב תחקיר. נסה שוב בעוד דקה.");
+				callback.onError("מכסת ה-AI נוצלה כרגע, נסה שוב בעוד דקה");
 			} catch (Exception e) {
 				System.out.println("שגיאה בתחקיר: " + e);
-				callback.onResult("שגיאה בתקשורת מול השרת במהלך התחקיר.");
+				callback.onError("לא התקבל תחקיר מה-AI");
 			}
-		}).start();
+		}, "debrief").start();
 	}
 }
