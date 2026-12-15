@@ -56,17 +56,22 @@ src/
     BloodPool           Spreading blood pool under a bleeding casualty
     SimHud              On-screen UI: vitals, timer, AI messages, progress bar
     SimInputController  Input: look-at casualty detection, opening windows
-    SimulationLog       Action log used for the debrief
+    SimulationLog       Compact event log (treatments, triage, deaths) used for the debrief
   model/     Medical logic
     Patient             Vitals, deterioration, death, triage
     MedicalInventory    Contents of the medic's kit
     AiTreatmentOutcome  Structured result returned from the AI
   network/   AI communication
-    GeminiClient        HTTP call to the Gemini API
-    AiTreatmentService  Prompts for treatment and debrief
+    GeminiClient        HTTP call to the Gemini API (system instruction, JSON schema, retry on 429/503)
+    AiTreatmentService  Prompts for treatment and debrief, judged by the scenario's knowledge modules
+    TokenMeter          Logs token usage of every Gemini call
+  knowledge/ Treatment knowledge pack
+    KnowledgePack       Loads Protocols/knowledge (local only) and picks the modules for a scenario
   ui/        Swing windows
+    StartupWindow       Startup screen: loads the knowledge pack and checks the Gemini connection
+    LoadingPanel        ECG loading animation shared by the startup screen and the debrief
     TreatmentDialog, InventoryWindow, DebriefWindow
-test/model/PatientTest   14 JUnit tests for deterioration and triage logic
+test/                    JUnit tests: deterioration and triage logic, knowledge pack loading
 Models/                  Rigged glTF models of the casualty and the medic's hands, textures, arena previews
 lib/                     Libraries (jME 3.9, LWJGL 3.4, Lemur, Gson)
 ```
@@ -91,7 +96,8 @@ You can also import the project into Eclipse (`.project` and `.classpath` are in
 - Performance: on an integrated GPU (Intel Iris Xe) the simulator runs at about 100 FPS with 12 casualties and about 190 FPS with 3.
 - Text in the 3D view is in English because the engine's font does not support Hebrew. The Swing windows and the debrief are in Hebrew.
 - This is a learning tool, not a substitute for certified medical training.
-- The medical protocol reference files used during development are kept out of this repository on purpose. The simulator runs without them.
+- The medical protocol reference files and the treatment knowledge pack (`Protocols/knowledge/`) are kept out of this repository on purpose. Without them the simulator still runs, and the AI judges treatments by general knowledge instead of the protocol modules.
+- The AI uses the Gemini free tier, which limits requests per minute and per day. Token usage of every call is printed to the console (`[TOKENS]`).
 
 ## License
 
