@@ -16,33 +16,48 @@ public class SimulationLog {
 
 	private static final int MAX_MESSAGE = 140;
 
-	private final List<String> entries = new ArrayList<>();
+	private final List<String> entries = new ArrayList<>(); // השורות שנשלחות ל-AI
+	private final List<LogEvent> events = new ArrayList<>(); // אותם אירועים במבנה, לתצוגה
 
+	/** הערה חופשית (בלי פצוע מסוים). */
 	public void record(int t, String text) {
+		events.add(new LogEvent(t, null, LogEvent.Type.NOTE, null, null, 0, text));
+		line(t, text);
+	}
+
+	private void line(int t, String text) {
 		entries.add("t=" + t + " " + text);
 	}
 
+	/** האירועים במבנה, לפי סדר הרישום. לקריאה בלבד. */
+	public List<LogEvent> events() {
+		return java.util.Collections.unmodifiableList(events);
+	}
+
 	public void treatment(int t, String patientId, String treatment, AiTreatmentOutcome o) {
+		events.add(new LogEvent(t, patientId, LogEvent.Type.TREATMENT, treatment, o, 0, null));
 		if (o.notEvaluated()) {
 			// תקלת מערכת (רשת, מכסה, AI כבוי): הפעולה דווחה ובוצעה, רק לא נשפטה
-			record(t, patientId + " tx=\"" + quote(treatment) + "\" NOT-EVALUATED (system error, not the medic's fault)");
+			line(t, patientId + " tx=\"" + quote(treatment) + "\" NOT-EVALUATED (system error, not the medic's fault)");
 			return;
 		}
 		String msg = o.message() == null ? "" : o.message();
 		if (msg.length() > MAX_MESSAGE) {
 			msg = msg.substring(0, MAX_MESSAGE) + "...";
 		}
-		record(t, patientId + " tx=\"" + quote(treatment) + "\" item=" + o.itemUsed() + " bleed_after="
+		line(t, patientId + " tx=\"" + quote(treatment) + "\" item=" + o.itemUsed() + " bleed_after="
 				+ (o.bleedingStopped() ? "controlled" : "active") + " stab=" + (o.stabilized() ? "yes" : "no")
 				+ (o.evacuated() ? " EVACUATED" : "") + " result=\"" + quote(msg) + "\"");
 	}
 
 	public void triage(int t, String patientId, int priority) {
-		record(t, patientId + " triage=" + (priority == 1 ? "RED" : priority == 2 ? "YELLOW" : "GREEN"));
+		events.add(new LogEvent(t, patientId, LogEvent.Type.TRIAGE, null, null, priority, null));
+		line(t, patientId + " triage=" + (priority == 1 ? "RED" : priority == 2 ? "YELLOW" : "GREEN"));
 	}
 
 	public void death(int t, String patientId) {
-		record(t, patientId + " DIED");
+		events.add(new LogEvent(t, patientId, LogEvent.Type.DEATH, null, null, 0, null));
+		line(t, patientId + " DIED");
 	}
 
 	public int size() {
