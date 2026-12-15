@@ -238,6 +238,19 @@ public class Patient {
 		}
 	}
 
+	/** מצב ההכרה כקוד יציב לתצוגה (ה-UI מתרגם); לקריאה בלבד. */
+	public Consciousness getConsciousness() {
+		if (isDead) {
+			return Consciousness.DEAD;
+		}
+		return "Unconscious".equals(consciousness) ? Consciousness.UNCONSCIOUS : Consciousness.ALERT;
+	}
+
+	/** ה-AI קבע שהמצב התייצב (ההידרדרות נעצרה); לקריאה בלבד. */
+	public boolean isStabilized() {
+		return stabilized;
+	}
+
 	public boolean isDead() {
 		return isDead;
 	}

@@ -47,6 +47,11 @@ public class PatientRegistry {
 		return java.util.List.of(INJURY_DESCRIPTIONS);
 	}
 
+	/** שמות הפצועים (מפתחות קוד יציבים; ה-UI מציג אותם בתעתיק לפי השפה). */
+	public static java.util.List<String> natoNames() {
+		return java.util.List.of(NATO_NAMES);
+	}
+
 	private static final String[] NATO_NAMES = { "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf",
 			"Hotel", "India", "Juliett", "Kilo", "Lima" };
 

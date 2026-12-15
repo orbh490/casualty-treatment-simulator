@@ -1,20 +1,27 @@
 package model;
 
+import network.AiError;
+
 /**
  * תוצאה מובנית של טיפול שדווח ל-AI, במקום טקסט חופשי שנבדק ב-contains().
- * notEvaluated מסמן שה-AI לא שפט את הטיפול בכלל (תקלת תקשורת, מכסה, AI כבוי,
- * או טיפול קודם שעוד בבדיקה) - כדי שהתחקיר לא ייחס את זה לחובש.
+ * error שונה מ-null כשה-AI לא שפט את הטיפול בכלל (תקלת תקשורת, מכסה, AI כבוי,
+ * או טיפול קודם שעוד בבדיקה): ה-UI מתרגם את הקוד, והתחקיר לא מייחס את זה לחובש.
  */
 public record AiTreatmentOutcome(String message, String itemUsed, boolean bleedingStopped, boolean stabilized,
-		boolean evacuated, boolean notEvaluated) {
+		boolean evacuated, AiError error) {
 
 	public AiTreatmentOutcome(String message, String itemUsed, boolean bleedingStopped, boolean stabilized,
 			boolean evacuated) {
-		this(message, itemUsed, bleedingStopped, stabilized, evacuated, false);
+		this(message, itemUsed, bleedingStopped, stabilized, evacuated, null);
 	}
 
-	/** טיפול שלא נשפט; ההודעה מוצגת ב-HUD ולכן חייבת להיות באנגלית. */
-	public static AiTreatmentOutcome notEvaluated(String message) {
-		return new AiTreatmentOutcome(message, "none", false, false, false, true);
+	/** טיפול שלא נשפט. message היא הודעת גיבוי באנגלית; ה-UI מציג תרגום לפי error. */
+	public static AiTreatmentOutcome notEvaluated(AiError error, String message) {
+		return new AiTreatmentOutcome(message, "none", false, false, false, error);
+	}
+
+	/** true אם ה-AI לא שפט את הטיפול (ואז error מציין למה). */
+	public boolean notEvaluated() {
+		return error != null;
 	}
 }

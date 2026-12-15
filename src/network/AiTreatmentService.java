@@ -27,7 +27,13 @@ public class AiTreatmentService {
 	public interface AiDebriefCallback {
 		void onReport(String report);
 
+		/** הודעת גיבוי בעברית; מימושים חדשים יכולים לדרוס את הגרסה עם הקוד במקום. */
 		void onError(String message);
+
+		/** הגרסה המועדפת: קוד יציב שה-UI מתרגם. ברירת המחדל מעבירה להודעה. */
+		default void onError(AiError error, String message) {
+			onError(message);
+		}
 	}
 
 	/** שמות הציוד המדויקים מהמלאי, ממוינים כדי שההקשר יהיה זהה בכל קריאה. */
@@ -157,7 +163,8 @@ public class AiTreatmentService {
 		if (!IN_FLIGHT.add(patient.getId())) {
 			onDurationKnown.accept(2.0);
 			// הודעה זו מוצגת בפאנל ה-AI ב-HUD (Lemur, פונט בלי גליפים בעברית) - חייבת אנגלית
-			callback.onResult(AiTreatmentOutcome.notEvaluated("Still evaluating the previous treatment for this casualty."));
+			callback.onResult(AiTreatmentOutcome.notEvaluated(AiError.BUSY,
+					"Still evaluating the previous treatment for this casualty."));
 			return;
 		}
 		AiCallback done = outcome -> {
@@ -173,7 +180,8 @@ public class AiTreatmentService {
 		if (!aiEnabled) {
 			onDurationKnown.accept(2.0);
 			// הודעה זו מוצגת בפאנל ה-AI ב-HUD (Lemur, פונט בלי גליפים בעברית) - חייבת אנגלית
-			callback.onResult(AiTreatmentOutcome.notEvaluated("AI is off - treatment logged but not evaluated."));
+			callback.onResult(AiTreatmentOutcome.notEvaluated(AiError.DISABLED,
+					"AI is off - treatment logged but not evaluated."));
 			return;
 		}
 		long startMs = System.currentTimeMillis();
@@ -220,7 +228,7 @@ public class AiTreatmentService {
 				System.out.println("[GEMINI] " + e.getMessage());
 				// הודעה זו מוצגת בפאנל ה-AI ב-HUD (Lemur, פונט בלי גליפים בעברית) - חייבת אנגלית
 				callback.onResult(AiTreatmentOutcome
-						.notEvaluated("AI quota reached - wait a minute and report the treatment again."));
+						.notEvaluated(AiError.RATE_LIMIT, "AI quota reached - wait a minute and report the treatment again."));
 			} catch (Exception e) {
 				System.out.println("שגיאה בתקשורת מול ה-API:");
 				e.printStackTrace();
@@ -228,7 +236,7 @@ public class AiTreatmentService {
 				// בשקט והשחקן לא מבין שהוא צריך לנסות שוב
 				// הודעה זו מוצגת בפאנל ה-AI ב-HUD (Lemur, פונט בלי גליפים בעברית) - חייבת אנגלית
 				callback.onResult(
-						AiTreatmentOutcome.notEvaluated("AI communication error - please try again in a moment."));
+						AiTreatmentOutcome.notEvaluated(AiError.from(e), "AI communication error - please try again in a moment."));
 			}
 		}).start();
 	}
@@ -245,10 +253,10 @@ public class AiTreatmentService {
 						new GeminiClient.Request("debrief", debriefSystem, eventLog, null, 1500, 0.4));
 				callback.onReport(report.strip());
 			} catch (GeminiClient.RateLimitException e) {
-				callback.onError("מכסת ה-AI נוצלה כרגע, נסה שוב בעוד דקה");
+				callback.onError(AiError.RATE_LIMIT, "מכסת ה-AI נוצלה כרגע, נסה שוב בעוד דקה");
 			} catch (Exception e) {
 				System.out.println("שגיאה בתחקיר: " + e);
-				callback.onError("לא התקבל תחקיר מה-AI");
+				callback.onError(AiError.from(e), "לא התקבל תחקיר מה-AI");
 			}
 		}, "debrief").start();
 	}

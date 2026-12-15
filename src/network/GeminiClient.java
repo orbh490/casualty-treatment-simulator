@@ -31,9 +31,9 @@ public class GeminiClient {
 	private static final long MAX_RETRY_WAIT_MS = 20_000;
 
 	/** נזרק כשהמכסה נגמרה גם אחרי הניסיון החוזר, כדי שהקוד הקורא יציג הודעה ברורה. */
-	public static class RateLimitException extends IOException {
+	public static class RateLimitException extends AiException {
 		public RateLimitException(String message) {
-			super(message);
+			super(AiError.RATE_LIMIT, message);
 		}
 	}
 
@@ -71,10 +71,13 @@ public class GeminiClient {
 			conn.disconnect();
 		}
 		if (code == 400 || code == 401 || code == 403) {
-			throw new IOException("API key rejected (" + code + ")");
+			throw new AiException(AiError.NO_KEY, "API key rejected (" + code + ")");
+		}
+		if (code >= 500) {
+			throw new AiException(AiError.BUSY, "Gemini answered " + code);
 		}
 		if (code < 200 || code > 299) {
-			throw new IOException("Gemini answered " + code);
+			throw new AiException(AiError.OTHER, "Gemini answered " + code);
 		}
 	}
 
@@ -99,7 +102,10 @@ public class GeminiClient {
 			}
 		}
 		if (res.code < 200 || res.code > 299) {
-			throw new IOException("שגיאה מהשרת (" + res.code + "): " + res.body);
+			AiError kind = res.code >= 500 ? AiError.BUSY
+					: res.code == 401 || res.code == 403 || res.body.contains("API_KEY_INVALID") ? AiError.NO_KEY
+							: AiError.OTHER;
+			throw new AiException(kind, "שגיאה מהשרת (" + res.code + "): " + res.body);
 		}
 
 		JsonObject json = JsonParser.parseString(res.body).getAsJsonObject();

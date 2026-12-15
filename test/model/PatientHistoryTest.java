@@ -17,7 +17,7 @@ class PatientHistoryTest {
 	void historyIsSentWithEveryCallButNotInTheDebriefState() {
 		Patient p = new Patient("Alpha", 130, "95/60", true, 1, "Traumatic amputation of an upper limb");
 		p.recordTreatment("חוסם עורקים מעל הגדם", new AiTreatmentOutcome("ok", "חוסם_עורקים", true, false, false));
-		p.recordTreatment("מכסה בשמיכה", AiTreatmentOutcome.notEvaluated("AI communication error"));
+		p.recordTreatment("מכסה בשמיכה", AiTreatmentOutcome.notEvaluated(network.AiError.NETWORK, "AI communication error"));
 
 		String line = p.toAiLine();
 		assertTrue(line.contains("#1 \"חוסם עורקים מעל הגדם\" -> item=חוסם_עורקים bleeding_controlled=yes"), line);
@@ -51,7 +51,7 @@ class PatientHistoryTest {
 	@Test
 	void debriefLogMarksUnevaluatedTreatmentsAsSystemErrors() {
 		SimulationLog log = new SimulationLog();
-		log.treatment(30, "Alpha", "חוסם עורקים", AiTreatmentOutcome.notEvaluated("AI communication error"));
+		log.treatment(30, "Alpha", "חוסם עורקים", AiTreatmentOutcome.notEvaluated(network.AiError.BUSY, "AI communication error"));
 		log.treatment(45, "Alpha", "חוסם עורקים", new AiTreatmentOutcome("stopped", "חוסם_עורקים", true, false, false));
 		String in = log.buildDebriefInput(List.of());
 		assertTrue(in.contains("t=30 Alpha tx=\"חוסם עורקים\" NOT-EVALUATED (system error, not the medic's fault)"), in);
