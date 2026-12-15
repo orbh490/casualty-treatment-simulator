@@ -42,6 +42,11 @@ public class PatientRegistry {
 			"Head injury with suspected concussion", "Traumatic amputation of an upper limb",
 			"Blunt trauma to the abdomen", "Stab wound to the chest", "Blast injury from an explosion" };
 
+	/** כל סוגי הפציעה שהמשחק מגריל; חבילת הידע ממפה כל אחד מהם למודולים. */
+	public static java.util.List<String> injuryTypes() {
+		return java.util.List.of(INJURY_DESCRIPTIONS);
+	}
+
 	private static final String[] NATO_NAMES = { "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf",
 			"Hotel", "India", "Juliett", "Kilo", "Lima" };
 
