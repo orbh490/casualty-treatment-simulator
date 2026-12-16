@@ -461,7 +461,8 @@ public class MedicalSim3D extends SimpleApplication {
 	/** תפריט ראשי חדש; "התחל" מכין את מסך הטעינה ומתחיל לבנות. */
 	private void showMainMenu() {
 		if (deployScreen == null) {
-			deployScreen = new game.ui.DeployScreen(assetManager, guiNode, settings.getWidth(), settings.getHeight());
+			deployScreen = new game.ui.DeployScreen(assetManager, guiNode, inputManager, settings.getWidth(),
+					settings.getHeight());
 			setDeployProgress(deployScreen::onStage);
 			deployScreen.setOnFinished(this::beginExercise);
 		}
