@@ -45,6 +45,7 @@ public class DeployScreen {
 	private DeployStage stage = DeployStage.ARENA;
 	private boolean active;
 	private float elapsed;
+	private long startNanos;
 	private int shown = -1;
 	private float shownFrac = -1;
 	private Runnable onFinished = () -> {
@@ -99,6 +100,7 @@ public class DeployScreen {
 		if (s == DeployStage.ARENA) {
 			active = true;
 			elapsed = 0f;
+			startNanos = System.nanoTime();
 			shown = -1;
 			shownFrac = -1;
 		}
@@ -129,7 +131,8 @@ public class DeployScreen {
 		if (!active) {
 			return;
 		}
-		elapsed += Math.min(tpf, 0.25f);
+		// שעון אמיתי: בזמן הבנייה כל שלב כבד הוא פריים ארוך אחד, ו-tpf לא משקף את הזמן שעבר
+		elapsed = (System.nanoTime() - startNanos) / 1e9f;
 		if (stage == DeployStage.READY && elapsed >= HOLD) {
 			active = false;
 			sprite.detach();
