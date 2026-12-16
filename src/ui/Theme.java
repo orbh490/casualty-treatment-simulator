@@ -23,7 +23,7 @@ public final class Theme {
 	public static final Color SURFACE = rgb(0x1E231B);
 	/** משטח של חלון: כמעט אטום, כדי שהרקע ירגיש מאחור בלי לפגוע בקריאות. */
 	public static final Color WINDOW = new Color(22, 27, 20, 247);
-	public static final Color HUD_PANEL = new Color(18, 22, 16, 209);
+	public static final Color HUD_PANEL = new Color(18, 22, 16, 228);
 	public static final Color FILL_SOFT = new Color(255, 255, 255, 10);
 	public static final Color FILL = new Color(255, 255, 255, 15);
 	public static final Color FILL_HOVER = new Color(255, 255, 255, 26);

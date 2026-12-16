@@ -144,6 +144,7 @@ public class SimHud {
 		result.setAlpha(1f);
 		result.attachTo(root);
 		resultAge = 0f;
+		refreshCard();
 	}
 
 	// ---------------------------------------------------------------- API קיים (תאימות)
@@ -216,6 +217,7 @@ public class SimHud {
 				if (a <= 0) {
 					result.detach();
 					resultAge = -1f;
+					refreshCard();
 				} else {
 					result.setAlpha(a);
 				}
@@ -361,7 +363,8 @@ public class SimHud {
 			}
 			Patient p = shown;
 			// גובה לפי התוכן
-			String ai = p.getAiMessage();
+			// בזמן שהודעת התוצאה של אותו פצוע מוצגת, לא מכפילים אותה בכרטיס
+			String ai = resultAge >= 0 && result.patient == p ? null : p.getAiMessage();
 			Font aiF = Theme.font(13.5f);
 			float aiH = ai == null || ai.isBlank() ? 0
 					: Paint.wrappedHeight(ai, aiF, g.getFontRenderContext(), r - l - 4, 20) + 22;

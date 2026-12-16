@@ -60,7 +60,7 @@ public class InventoryWindow extends JFrame {
 		setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE); // סגירת החלון לא סוגרת את הסימולטור
 		RoundedPanel surface = WindowShell.install(this, this);
 		for (Map.Entry<String, Integer> e : inventory.getAllItems().entrySet()) {
-			initial.put(e.getKey(), e.getValue());
+			initial.put(e.getKey(), Math.max(e.getValue(), MedicalInventory.initialCounts().getOrDefault(e.getKey(), 0)));
 			last.put(e.getKey(), e.getValue());
 		}
 
