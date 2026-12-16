@@ -29,6 +29,16 @@ public final class Paint {
 		float rr = Math.min(r, Math.min(w, h) / 2f) * 2f;
 		g.setColor(fill);
 		g.fill(new RoundRectangle2D.Float(x, y, w, h, rr, rr));
+		// בועה שקופה-בהירה (כרטיס, גלולה, כפתור משני) מקבלת קו מתאר דק, כדי שתיפרד מהרקע
+		if (needsOutline(fill, h)) {
+			roundStroke(g, x, y, w, h, r, Theme.OUTLINE, 1f);
+		}
+	}
+
+	/** מילוי לבן-שקוף (כל וריאציות ה-FILL), לא פסים דקים כמו מסילת פס התקדמות. */
+	public static boolean needsOutline(Color fill, float h) {
+		return fill != null && h > 12 && fill.getAlpha() < 80 && fill.getRed() > 200 && fill.getGreen() > 200
+				&& fill.getBlue() > 200;
 	}
 
 	public static void roundStroke(Graphics2D g, float x, float y, float w, float h, float r, Color c, float width) {

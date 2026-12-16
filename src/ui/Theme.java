@@ -28,7 +28,9 @@ public final class Theme {
 	public static final Color FILL = new Color(255, 255, 255, 15);
 	public static final Color FILL_HOVER = new Color(255, 255, 255, 26);
 	public static final Color FILL_SELECTED = new Color(255, 255, 255, 41);
-	public static final Color HAIRLINE = new Color(255, 255, 255, 20);
+	public static final Color HAIRLINE = new Color(255, 255, 255, 26);
+	/** קו מתאר דק לבועות (כרטיסים, גלולות, כפתורים) - מפריד אותן מהרקע בלי לבלוט. */
+	public static final Color OUTLINE = new Color(255, 255, 255, 34);
 	public static final Color INSET = new Color(0, 0, 0, 64);
 
 	public static final Color TEXT = rgb(0xECE8DE);

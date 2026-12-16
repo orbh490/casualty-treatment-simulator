@@ -100,6 +100,8 @@ public class SegmentedToggle extends JComponent {
 		int h = getHeight();
 		g.setColor(Theme.FILL);
 		g.fill(new RoundRectangle2D.Float(0, 0, getWidth(), h, h, h));
+		g.setColor(Theme.OUTLINE);
+		g.draw(new RoundRectangle2D.Float(0.5f, 0.5f, getWidth() - 1, h - 1, h, h));
 		g.setFont(getFont());
 		FontMetrics fm = g.getFontMetrics();
 		int x = 3;

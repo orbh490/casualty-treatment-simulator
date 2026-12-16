@@ -127,6 +127,11 @@ public class ThemeButton extends JButton {
 			g.setColor(fill);
 			g.fill(shape);
 		}
+		if (kind == Kind.SECONDARY || (kind == Kind.PRIMARY && !isEnabled())) {
+			g.setColor(Theme.OUTLINE);
+			g.setStroke(new BasicStroke(1f));
+			g.draw(new RoundRectangle2D.Float(x + 0.5f, y + 0.5f, w - 1, h - 1, r, r));
+		}
 		if (focusRing && isFocusOwner()) {
 			g.setColor(Theme.TEXT);
 			g.setStroke(new BasicStroke(2f));

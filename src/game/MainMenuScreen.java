@@ -374,7 +374,7 @@ public class MainMenuScreen implements GuiPointer.Target {
 
 		private void card(Graphics2D g, float x, float y, float w, float h, boolean on, boolean hov) {
 			Paint.round(g, x, y, w, h, 12, on ? new Color(255, 255, 255, 18) : hov ? Theme.FILL : new Color(255, 255, 255, 6));
-			Paint.roundStroke(g, x, y, w, h, 12, on ? new Color(236, 232, 222, 90) : new Color(255, 255, 255, 16), 1f);
+			Paint.roundStroke(g, x, y, w, h, 12, on ? new Color(236, 232, 222, 90) : Theme.OUTLINE, 1f);
 		}
 
 		private void radio(Graphics2D g, float cx, float cy, boolean on) {

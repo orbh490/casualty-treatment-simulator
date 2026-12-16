@@ -486,6 +486,7 @@ public class SimHud {
 			float w2 = ui.kit.Text.width(g, hint);
 			float bw = Math.max(w1, w2) + 28, bx = cx - bw / 2f;
 			Paint.round(g, bx, 40, bw, 50, 12, Theme.HUD_PANEL);
+			Paint.roundStroke(g, bx, 40, bw, 50, 12, Theme.HAIRLINE, 1f);
 			Paint.text(g, name, nf, Theme.TEXT, bx, bx + bw, 60, 0);
 			Paint.text(g, hint, hf, Theme.TEXT_2, bx, bx + bw, 79, 0);
 		}
@@ -593,6 +594,7 @@ public class SimHud {
 			}
 			float x = rtl ? 0 : width() - total;
 			Paint.round(g, x, 0, total, 34, 17, Theme.HUD_PANEL);
+			Paint.roundStroke(g, x, 0, total, 34, 17, Theme.HAIRLINE, 1f);
 			float cx = rtl ? x + total : x;
 			for (int i = 0; i < keys.length; i++) {
 				float bx = rtl ? cx - ws[i] : cx;

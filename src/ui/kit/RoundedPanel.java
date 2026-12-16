@@ -62,8 +62,9 @@ public class RoundedPanel extends JPanel {
 			g.setColor(fill);
 			g.fill(shape);
 		}
-		if (border != null) {
-			g.setColor(border);
+		Color edge = border != null ? border : Paint.needsOutline(fill, getHeight()) ? Theme.OUTLINE : null;
+		if (edge != null) {
+			g.setColor(edge);
 			g.setStroke(new BasicStroke(1f));
 			g.draw(shape);
 		}
