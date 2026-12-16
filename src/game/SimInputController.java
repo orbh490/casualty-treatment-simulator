@@ -83,6 +83,7 @@ public class SimInputController implements ActionListener {
 				return; // כבר פתוח דיאלוג טיפול
 			}
 			dialogOpen = true;
+			sim.setClockPaused(true); // השעון וההידרדרות עוצרים כל עוד מסך הטיפול פתוח
 			// הדיאלוג רץ ב-thread של Swing ולא חוסם את המשחק: אם היה נפתח מתוך ה-thread של
 			// jME, המשחק היה מפסיק לצייר עד הסגירה - ואם הדיאלוג נפתח מאחורי החלון, זה
 			// נראה כמו קיפאון מוחלט. התוצאה חוזרת ל-thread של המשחק דרך enqueue.
@@ -95,6 +96,7 @@ public class SimInputController implements ActionListener {
 				dialog.dispose();
 				sim.enqueue(() -> {
 					dialogOpen = false;
+					sim.setClockPaused(false);
 					if (!confirmed) {
 						return;
 					}

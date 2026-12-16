@@ -46,6 +46,8 @@ public class MedicalSim3D extends SimpleApplication {
 	private Arena.Preset exerciseArena;
 	/** true אחרי סיום התרגיל: הזירה קפואה מאחורי חלון התחקיר עד "תרגיל חדש". */
 	private boolean finished;
+	/** true כשמסך הטיפול פתוח: שעון התרגיל וההידרדרות של הפצועים עוצרים. */
+	private boolean clockPaused;
 
 	/** B7: מספר התרגיל הנוכחי. תשובת AI שמגיעה אחרי "תרגיל חדש" שייכת לתרגיל קודם ונזרקת. */
 	private int runId = 0;
@@ -224,7 +226,9 @@ public class MedicalSim3D extends SimpleApplication {
 		String aimed = patientRegistry.pick(new com.jme3.math.Ray(cam.getLocation(), cam.getDirection()));
 		hud.setAim(aimed == null ? null : patientRegistry.get(aimed));
 
-		timeTimer += tpf;
+		if (!clockPaused) {
+			timeTimer += tpf;
+		}
 		if (timeTimer >= 1.0f) {
 			timeTimer = 0;
 
@@ -249,6 +253,15 @@ public class MedicalSim3D extends SimpleApplication {
 		InventoryWindow invWindow = new InventoryWindow(inventory);
 		invWindow.setLocationRelativeTo(null);
 		invWindow.setVisible(true);
+	}
+
+	/** עוצר/ממשיך את שעון התרגיל (והידרדרות הפצועים, שנגזרת ממנו). נקרא על התהליך של המנוע. */
+	void setClockPaused(boolean paused) {
+		clockPaused = paused;
+	}
+
+	boolean isClockPaused() {
+		return clockPaused;
 	}
 
 	void logTriage(String patientId, int priority) {
@@ -382,6 +395,7 @@ public class MedicalSim3D extends SimpleApplication {
 		}
 		removeGameInput();
 		finished = false;
+		clockPaused = false;
 		if (beforeArena != null) {
 			for (com.jme3.scene.Spatial sp : new ArrayList<>(rootNode.getChildren())) {
 				if (!beforeArena.root().contains(sp)) {
