@@ -39,6 +39,15 @@ class DisplayKeysTest {
 	}
 
 	@Test
+	void initialCountsDoNotChangeWhenItemsAreUsed() {
+		MedicalInventory inv = new MedicalInventory();
+		inv.useItem("חוסם_עורקים");
+		assertEquals(2, inv.getAllItems().get("חוסם_עורקים"));
+		assertEquals(3, MedicalInventory.initialCounts().get("חוסם_עורקים"));
+		assertEquals(MedicalInventory.itemKeys().size(), MedicalInventory.initialCounts().size());
+	}
+
+	@Test
 	void consciousnessIsReadable() {
 		Patient p = new Patient("Alpha", 80, "120/80", false, 3, "Fracture");
 		assertEquals(Consciousness.ALERT, p.getConsciousness());

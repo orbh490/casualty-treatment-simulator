@@ -55,6 +55,11 @@ public class MedicalInventory {
 		return new java.util.ArrayList<>(new java.util.TreeSet<>(new MedicalInventory().inventory.keySet()));
 	}
 
+	/** הכמות ההתחלתית של כל פריט בתיק (לתצוגת "נשאר X מתוך Y"), לקריאה בלבד. */
+	public static java.util.Map<String, Integer> initialCounts() {
+		return java.util.Collections.unmodifiableMap(new MedicalInventory().inventory);
+	}
+
 	public boolean hasItem(String itemKey) {
 		return inventory.getOrDefault(itemKey, 0) > 0;
 	}
