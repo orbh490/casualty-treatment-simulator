@@ -349,102 +349,131 @@ public class SimHud {
 
 	private final class PatientCard extends CanvasSprite {
 		PatientCard() {
-			super(assetManager, "HudPatient", 380, 460);
+			super(assetManager, "HudPatient", 340, 470);
 		}
 
 		@Override
 		protected void paint(Graphics2D g) {
 			int w = width();
 			boolean rtl = I18n.rtl();
-			float l = 20, r = w - 20;
 			if (shown == null) {
-				paintRaw(g, w, l, r);
+				paintRaw(g, w, 20, w - 20);
 				return;
 			}
 			Patient p = shown;
-			// גובה לפי התוכן
 			// בזמן שהודעת התוצאה של אותו פצוע מוצגת, לא מכפילים אותה בכרטיס
 			String ai = resultAge >= 0 && result.patient == p ? null : p.getAiMessage();
 			Font aiF = Theme.font(13.5f);
 			float aiH = ai == null || ai.isBlank() ? 0
-					: Paint.wrappedHeight(ai, aiF, g.getFontRenderContext(), r - l - 4, 20) + 22;
-			float h = 20 + 52 + 12 + 136 + (aiH > 0 ? aiH + 14 : 0) + 14;
-			h = Math.min(h, height());
+					: Paint.wrappedHeight(ai, aiF, g.getFontRenderContext(), w - 20 - 28, 20) + 22;
+			boolean resolved = p.isDead() || p.isEvacuated();
+			float bodyH = resolved ? 54 : 104 + 8 + 38;
+			float h = Math.min(height(), 70 + bodyH + 10 + (aiH > 0 ? aiH + 10 : 0));
 			Paint.round(g, 0, 0, w, h, 18, Theme.HUD_PANEL);
 			Paint.roundStroke(g, 0, 0, w, h, 18, Theme.HAIRLINE, 1f);
 
-			// שם, טריאז' ופציעה
-			Paint.text(g, I18n.patient(p.getId()), Theme.font(Weight.SEMIBOLD, 20f), Theme.TEXT, l, r, 44, -1);
-			triageTag(g, p, l, 24, rtl ? false : true, r);
-			Paint.text(g, Paint.fit(g, I18n.injury(p.getInjuryDescription()), Theme.font(13.5f), r - l),
-					Theme.font(13.5f), Theme.TEXT_2, l, r, 68, -1);
+			// שם, תג טריאז' ופציעה
+			float l = 16, r = w - 16;
+			Paint.text(g, I18n.patient(p.getId()), Theme.font(Weight.SEMIBOLD, 21f), Theme.TEXT, l, r, 36, -1);
+			triageTag(g, p, l, 16, !rtl, r);
+			Paint.text(g, Paint.fit(g, I18n.injury(p.getInjuryDescription()), Theme.font(13f), r - l),
+					Theme.font(13f), Theme.TEXT_2, l, r, 58, -1);
 
-			// ארבעה מדדים ברשת 2x2
-			float gy = 84, gw = (r - l - 10) / 2f, gh = 63;
-			boolean dead = p.isDead();
-			cell(g, 0, 0, l, gy, gw, gh, I18n.t("vitals.hr"), dead ? "0" : String.valueOf(p.getHeartRate()), "bpm",
-					Theme.MONITOR, dead ? 0 : trend(p, 0));
-			cell(g, 1, 0, l, gy, gw, gh, I18n.t("vitals.bp"),
-					dead ? "0/0" : p.getSystolicBP() + "/" + p.getDiastolicBP(), "mmHg", Theme.BP,
-					dead ? 0 : trend(p, 1));
-			Consciousness c = p.getConsciousness();
-			cellText(g, 0, 1, l, gy, gw, gh, I18n.t("vitals.avpu"), I18n.consciousness(c),
-					c == Consciousness.ALERT ? Theme.TEXT : c == Consciousness.DEAD ? Theme.TEXT_MUTED : Theme.WARN);
-			boolean bleeding = p.getIsBleeding() && !dead;
-			cellText(g, 1, 1, l, gy, gw, gh, I18n.t("vitals.bleeding"),
-					I18n.t(bleeding ? "vitals.bleeding.active" : "vitals.bleeding.none"),
-					bleeding ? Theme.ERROR : Theme.MONITOR);
+			float y = 70, il = 10, ir = w - 10;
+			if (resolved) {
+				String txt = p.isDead() ? I18n.t("hud.deadTxt")
+						: I18n.t("hud.evacTxt", p.isTriageLocked() ? I18n.triage(p.getTriagePriority())
+								: I18n.t("triage.none"));
+				Color bg = p.isDead() ? new Color(255, 255, 255, 14) : Theme.alpha(Theme.MONITOR, 0.14f);
+				Paint.round(g, il, y, ir - il, 44, 12, bg);
+				Paint.text(g, txt, Theme.font(Weight.MEDIUM, 15f), p.isDead() ? Theme.TEXT_2 : Theme.TEXT, il + 14,
+						ir - 14, y + 28, -1);
+				y += 54;
+			} else {
+				float cw = (ir - il - 8) / 2f, ch = 104;
+				float hrX = rtl ? ir - cw : il, bpX = rtl ? il : il + cw + 8;
+				// דופק
+				cellHead(g, hrX, y, cw, I18n.t("vitals.hr"), trend(p, 0), true);
+				Font big = Theme.font(Weight.MEDIUM, 38f);
+				String hr = String.valueOf(p.getHeartRate());
+				float hw = Paint.ltrWidth(g, hr, big);
+				Paint.ltr(g, hr, big, Theme.MONITOR, rtl ? hrX + cw - 12 - hw : hrX + 12, y + 64);
+				ecgLine(g, rtl ? hrX + cw - 12 - 118 : hrX + 12, y + 74, 118, 18);
+				// לחץ דם
+				cellHead(g, bpX, y, cw, I18n.t("vitals.bp"), trend(p, 1), false);
+				String sys = String.valueOf(p.getSystolicBP()), dia = "/" + p.getDiastolicBP();
+				Font mid = Theme.font(Weight.MEDIUM, 20f);
+				float sw = Paint.ltrWidth(g, sys, big), dw = Paint.ltrWidth(g, dia, mid);
+				float sx = rtl ? bpX + cw - 12 - sw - dw : bpX + 12;
+				Paint.ltr(g, sys, big, Theme.BP, sx, y + 64);
+				Paint.ltr(g, dia, mid, Theme.TEXT_2, sx + sw, y + 64);
+				Consciousness c = p.getConsciousness();
+				Paint.text(g, I18n.consciousness(c), Theme.font(12.5f),
+						c == Consciousness.ALERT ? Theme.TEXT_2 : Theme.WARN, bpX + 12, bpX + cw - 12, y + 88, -1);
+				y += ch + 8;
+
+				// פס דימום
+				boolean bleeding = p.getIsBleeding();
+				Paint.round(g, il, y, ir - il, 38, 10,
+						bleeding ? new Color(201, 58, 49, 84) : Theme.alpha(Theme.MONITOR, 0.12f));
+				Color drop = bleeding ? Theme.BP : Theme.MONITOR;
+				float dx = rtl ? ir - 14 - 11 : il + 14;
+				drop(g, dx, y + 12, drop);
+				float tl = rtl ? il + 14 : dx + 19, tr = rtl ? dx - 8 : ir - 14;
+				Paint.text(g, I18n.t(bleeding ? "hud.bleeding" : "hud.controlled"), Theme.font(Weight.MEDIUM, 14f),
+						Theme.TEXT, tl, tr, y + 24, -1);
+				y += 38 + 10;
+			}
 
 			// תגובת ה-AI האחרונה
 			if (aiH > 0) {
-				float ay = gy + 2 * gh + 10 + 14;
-				Paint.round(g, l, ay, r - l, aiH, 12, Theme.FILL_SOFT);
-				float bar = rtl ? r - 3 : l;
-				Paint.round(g, bar, ay + 8, 3, aiH - 16, 1.5f, Theme.alpha(Theme.MONITOR, 0.7f));
-				Paint.paragraph(g, ai, aiF, Theme.TEXT_SOFT, l + 12, r - 12, ay + 11, 20);
+				Paint.round(g, il, y, ir - il, aiH, 12, Theme.FILL_SOFT);
+				float bar = rtl ? ir - 3 : il;
+				Paint.round(g, bar, y + 8, 3, aiH - 16, 1.5f, Theme.alpha(Theme.MONITOR, 0.7f));
+				Paint.paragraph(g, ai, aiF, Theme.TEXT_SOFT, il + 14, ir - 14, y + 11, 20);
 			}
 		}
 
-		private float cellX(int col, float l, float gw) {
-			int slot = I18n.rtl() ? 1 - col : col;
-			return l + slot * (gw + 10);
+		/** כותרת תא: שם המדד בצד ההתחלה ומילת מגמה צבעונית בצד הסוף. */
+		private void cellHead(Graphics2D g, float x, float y, float cw, String label, int trend, boolean hr) {
+			Paint.round(g, x, y, cw, 104, 12, Theme.FILL_SOFT);
+			Paint.text(g, label, Theme.font(11.5f), Theme.TEXT_MUTED, x + 12, x + cw - 12, y + 20, -1);
+			String word = I18n.t(trend > 0 ? "hud.trend.up" : trend < 0 ? "hud.trend.down" : "hud.trend.steady");
+			// מחמיר: דופק עולה או לחץ יורד. משתפר: ההפך.
+			boolean worse = hr ? trend > 0 : trend < 0;
+			Color c = trend == 0 ? Theme.TEXT_MUTED : worse ? Theme.BP : Theme.MONITOR;
+			Paint.text(g, word, Theme.font(11.5f), c, x + 12, x + cw - 12, y + 20, 1);
 		}
 
-		private void cell(Graphics2D g, int col, int row, float l, float gy, float gw, float gh, String label,
-				String value, String unit, Color c, int trend) {
-			float x = cellX(col, l, gw), y = gy + row * (gh + 10);
-			Paint.round(g, x, y, gw, gh, 12, Theme.FILL_SOFT);
-			Paint.text(g, label, Theme.font(12f), Theme.TEXT_MUTED, x + 12, x + gw - 12, y + 20, -1);
-			Font vf = Theme.font(Weight.SEMIBOLD, 22f);
-			Font uf = Theme.font(11.5f);
-			float vw = Paint.ltrWidth(g, value, vf), uw = Paint.ltrWidth(g, unit, uf);
-			// מספר + יחידה תמיד משמאל לימין; מוצמדים לצד ההתחלה של התא
-			float vx = I18n.rtl() ? x + gw - 12 - vw - 5 - uw : x + 12;
-			Paint.ltr(g, value, vf, c, vx, y + 50);
-			Paint.ltr(g, unit, uf, Theme.TEXT_MUTED, vx + vw + 5, y + 50);
-			if (trend != 0) {
-				float ax = I18n.rtl() ? x + 16 : x + gw - 16, ay = y + 42;
-				arrow(g, ax, ay, trend > 0, trend > 0 ? Theme.WARN : Theme.ERROR);
+		/** קו א.ק.ג. קטן (שתי פעימות), כמו בעיצוב. */
+		private void ecgLine(Graphics2D g, float x, float y, float w, float h) {
+			float[] px = { 0, 20, 24, 28, 33, 36, 39, 42, 45, 60, 66, 72, 84, 88, 92, 97, 100, 103, 106, 109, 128 };
+			float[] py = { 15, 15, 13, 15, 15, 18, 2, 20, 15, 15, 12, 15, 15, 13, 15, 15, 18, 2, 20, 15, 15 };
+			java.awt.geom.Path2D path = new java.awt.geom.Path2D.Float();
+			for (int i = 0; i < px.length; i++) {
+				float ax = x + px[i] / 128f * w, ay = y + py[i] / 22f * h;
+				if (i == 0) {
+					path.moveTo(ax, ay);
+				} else {
+					path.lineTo(ax, ay);
+				}
 			}
+			g.setColor(Theme.MONITOR);
+			g.setStroke(new java.awt.BasicStroke(1.5f, java.awt.BasicStroke.CAP_ROUND,
+					java.awt.BasicStroke.JOIN_ROUND));
+			g.draw(path);
 		}
 
-		private void cellText(Graphics2D g, int col, int row, float l, float gy, float gw, float gh, String label,
-				String value, Color c) {
-			float x = cellX(col, l, gw), y = gy + row * (gh + 10);
-			Paint.round(g, x, y, gw, gh, 12, Theme.FILL_SOFT);
-			Paint.text(g, label, Theme.font(12f), Theme.TEXT_MUTED, x + 12, x + gw - 12, y + 20, -1);
-			Paint.text(g, value, Theme.font(Weight.MEDIUM, 16f), c, x + 12, x + gw - 12, y + 47, -1);
-		}
-
-		private void arrow(Graphics2D g, float cx, float cy, boolean up, Color c) {
-			java.awt.geom.Path2D t = new java.awt.geom.Path2D.Float();
-			float d = up ? -1 : 1;
-			t.moveTo(cx - 5, cy - 3 * d);
-			t.lineTo(cx + 5, cy - 3 * d);
-			t.lineTo(cx, cy + 4 * d);
-			t.closePath();
+		private void drop(Graphics2D g, float x, float y, Color c) {
+			java.awt.geom.Path2D d = new java.awt.geom.Path2D.Float();
+			d.moveTo(x + 5.5f, y);
+			d.curveTo(x + 3.5f, y + 4, x, y + 7, x, y + 10);
+			d.curveTo(x, y + 13.2f, x + 2.5f, y + 15, x + 5.5f, y + 15);
+			d.curveTo(x + 8.5f, y + 15, x + 11, y + 13.2f, x + 11, y + 10);
+			d.curveTo(x + 11, y + 7, x + 7.5f, y + 4, x + 5.5f, y);
+			d.closePath();
 			g.setColor(c);
-			g.fill(t);
+			g.fill(d);
 		}
 
 		/** מצב תאימות: טקסט גולמי כפי שהגיע (לפני המעבר ל-showPatient). */
