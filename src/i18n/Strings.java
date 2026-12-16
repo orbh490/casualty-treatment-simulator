@@ -160,8 +160,8 @@ final class Strings {
 		s("kit.out", "אזל", "Out");
 		s("kit.justUsed", "נוצל עכשיו", "Just used");
 		s("kit.of", "{0} מתוך {1}", "{0} of {1}");
-		s("kit.lowCount", "{0} עומדים להיגמר", "{0} running low");
-		s("kit.outCount", "{0} אזלו", "{0} out");
+		s("kit.lowCount", "עומדים להיגמר: {0}", "Running low: {0}");
+		s("kit.outCount", "אזלו: {0}", "Out: {0}");
 		s("kit.cat.0", "חבישה", "Dressings");
 		s("kit.cat.1", "חיטוי וכוויות", "Antiseptic and burns");
 		s("kit.cat.2", "טראומה והחייאה", "Trauma and airway");
