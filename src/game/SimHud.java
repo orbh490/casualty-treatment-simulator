@@ -59,6 +59,10 @@ public class SimHud {
 	private float treatmentTargetDuration = -1f; // -1 = עדיין לא ידוע (ה-AI טרם ענה)
 	private int progressStep = -1;
 	private float resultAge = -1f;
+	/** שעון האנימציות בכרטיס הפצוע (סריקת א.ק.ג. ופעימת פס הדימום). */
+	private float anim;
+	private float animSinceRedraw;
+	private static final float ANIM_FRAME = 1f / 30f;
 
 	public SimHud(AssetManager assetManager, Node guiNode, BitmapFont guiFont, int screenWidth, int screenHeight) {
 		this.assetManager = assetManager;
@@ -198,6 +202,15 @@ public class SimHud {
 
 	/** כל frame: התקדמות פס הטיפול ודעיכת הודעת התוצאה. */
 	public void update(float tpf) {
+		// אנימציות הכרטיס: מציירים מחדש עד 30 פעם בשנייה, רק כשמוצג פצוע חי
+		if (shown != null && !shown.isDead() && !shown.isEvacuated() && card.isAttached()) {
+			anim += tpf;
+			animSinceRedraw += tpf;
+			if (animSinceRedraw >= ANIM_FRAME) {
+				animSinceRedraw = 0f;
+				card.redraw();
+			}
+		}
 		if (treatmentActive) {
 			if (treatmentTargetDuration >= 0) {
 				treatmentElapsedSinceKnown += tpf;
@@ -414,8 +427,10 @@ public class SimHud {
 
 				// פס דימום
 				boolean bleeding = p.getIsBleeding();
+				// פעימה איטית בזמן דימום (0.22 עד 0.42, מחזור של 1.6 שניות), כמו בעיצוב
+				float pulse = 0.32f - 0.10f * (float) Math.cos(anim * 2 * Math.PI / 1.6);
 				Paint.round(g, il, y, ir - il, 38, 10,
-						bleeding ? new Color(201, 58, 49, 84) : Theme.alpha(Theme.MONITOR, 0.12f));
+						bleeding ? new Color(201, 58, 49, Math.round(pulse * 255)) : Theme.alpha(Theme.MONITOR, 0.12f));
 				Color drop = bleeding ? Theme.BP : Theme.MONITOR;
 				float dx = rtl ? ir - 14 - 11 : il + 14;
 				drop(g, dx, y + 12, drop);
@@ -458,10 +473,35 @@ public class SimHud {
 					path.lineTo(ax, ay);
 				}
 			}
-			g.setColor(Theme.MONITOR);
 			g.setStroke(new java.awt.BasicStroke(1.5f, java.awt.BasicStroke.CAP_ROUND,
 					java.awt.BasicStroke.JOIN_ROUND));
+			// קו עמום מלא, ומעליו סריקה שמתקדמת משמאל לימין כל 2.4 שניות
+			g.setColor(Theme.alpha(Theme.MONITOR, 0.22f));
 			g.draw(path);
+			float t = (anim % 2.4f) / 2.4f;
+			float head = x + t * w;
+			java.awt.Shape clip = g.getClip();
+			g.clipRect((int) Math.floor(x - 2), (int) Math.floor(y - 2), (int) Math.ceil(head - x + 2), (int) Math.ceil(h + 4));
+			g.setColor(Theme.MONITOR);
+			g.draw(path);
+			g.setClip(clip);
+			// נקודה זוהרת בראש הסריקה
+			float hy = y + ecgY(px, py, t * 128f) / 22f * h;
+			g.setColor(Theme.alpha(Theme.MONITOR, 0.35f));
+			g.fill(new java.awt.geom.Ellipse2D.Float(head - 4, hy - 4, 8, 8));
+			g.setColor(Theme.MONITOR);
+			g.fill(new java.awt.geom.Ellipse2D.Float(head - 2, hy - 2, 4, 4));
+		}
+
+		/** גובה הקו (ביחידות 0..22) בנקודה px על ציר 0..128. */
+		private float ecgY(float[] px, float[] py, float at) {
+			for (int i = 1; i < px.length; i++) {
+				if (at <= px[i]) {
+					float k = (at - px[i - 1]) / Math.max(0.001f, px[i] - px[i - 1]);
+					return py[i - 1] + k * (py[i] - py[i - 1]);
+				}
+			}
+			return py[py.length - 1];
 		}
 
 		private void drop(Graphics2D g, float x, float y, Color c) {

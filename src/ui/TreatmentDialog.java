@@ -113,6 +113,14 @@ public class TreatmentDialog extends JDialog {
 		body.add(vitals);
 		body.add(gap(20));
 
+		// תגובת ה-AI האחרונה, כדי שבהמשך הטיפול רואים מה נאמר בפעם הקודמת
+		String lastAi = dead ? null : patient.getAiMessage();
+		if (lastAi != null && !lastAi.isBlank()) {
+			body.add(lastAiPanel(lastAi.strip(), inner));
+			body.add(gap(20));
+		}
+
+
 		// טריאז'
 		JPanel triHead = row();
 		triHead.add(new TextLabel(I18n.t("treat.triage"), Theme.font(Weight.MEDIUM, 14f), Theme.TEXT).width(200),
@@ -238,7 +246,55 @@ public class TreatmentDialog extends JDialog {
 		}
 	}
 
+	/** כרטיס "תגובה אחרונה מה-AI": פס צבעוני בצד ההתחלה, כותרת קטנה וטקסט. ארוך מדי נגלל. */
+	private static JComponent lastAiPanel(String text, int inner) {
+		final int maxText = 150;
+		RoundedPanel card = new RoundedPanel(new BorderLayout(), Theme.FILL_SOFT, 12) {
+			@Override
+			protected void paintComponent(Graphics g0) {
+				super.paintComponent(g0);
+				Graphics2D g = (Graphics2D) g0.create();
+				g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+				float x = I18n.rtl() ? getWidth() - 3 : 0;
+				Paint.round(g, x, 10, 3, getHeight() - 20, 1.5f, Theme.alpha(Theme.MONITOR, 0.7f));
+				g.dispose();
+			}
+		};
+		card.setBorder(BorderFactory.createEmptyBorder(10, 16, 12, 16));
+		JPanel col = new JPanel();
+		col.setOpaque(false);
+		col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
+		col.add(new TextLabel(I18n.t("treat.lastAi"), Theme.font(Weight.MEDIUM, 12f), Theme.MONITOR).width(inner - 32));
+		col.add(gap(4));
+		TextLabel msg = new TextLabel(text, 14f, Theme.TEXT_SOFT).width(inner - 32);
+		if (msg.getPreferredSize().height > maxText) {
+			JPanel holder = new JPanel(new BorderLayout());
+			holder.setOpaque(false);
+			holder.add(msg, BorderLayout.NORTH);
+			JScrollPane sp = new JScrollPane(holder, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+					JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+			sp.setOpaque(false);
+			sp.getViewport().setOpaque(false);
+			sp.setBorder(null);
+			sp.getVerticalScrollBar().setUI(new InventoryWindow.ThinScroll());
+			sp.getVerticalScrollBar().setOpaque(false);
+			sp.getVerticalScrollBar().setPreferredSize(new java.awt.Dimension(8, 0));
+			sp.getVerticalScrollBar().setUnitIncrement(14);
+			sp.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+			sp.setPreferredSize(new java.awt.Dimension(inner - 32, maxText));
+			sp.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, maxText));
+			col.add(sp);
+		} else {
+			col.add(msg);
+		}
+		card.add(col);
+		card.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+		card.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, card.getPreferredSize().height));
+		return card;
+	}
+
 	private static JPanel row() {
+
 		JPanel p = new JPanel(new BorderLayout(12, 0));
 		p.setOpaque(false);
 		p.setAlignmentX(LEFT_ALIGNMENT);
