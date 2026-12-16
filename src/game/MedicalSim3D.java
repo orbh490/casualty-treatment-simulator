@@ -140,15 +140,7 @@ public class MedicalSim3D extends SimpleApplication {
 				new ArrayList<>(viewPort.getProcessors()), viewPort.getBackgroundColor().clone(),
 				rootNode.getShadowMode());
 		pendingBuild = new java.util.ArrayDeque<>();
-		step(DeployStage.ARENA, () -> {
-			sceneEnvironment.buildArena(arena);
-			flyCam.setEnabled(true);
-
-			// ה-HUD כאן הוא תצוגה בלבד (בלי כפתורים לחיצים) - מכבים את ניהול העכבר של
-			// Lemur כדי שהוא לא ידרוס בכל frame את נעילת הסמן למבט FPS
-			GuiGlobals.getInstance().setCursorEventsEnabled(false);
-			inputManager.setCursorVisible(false);
-		});
+		step(DeployStage.ARENA, () -> sceneEnvironment.buildArena(arena));
 		step(DeployStage.CASUALTIES, () -> {
 			PatientRegistry registry = new PatientRegistry(assetManager, rootNode);
 			registry.spawnRandomPatients(patientCount);
@@ -160,13 +152,36 @@ public class MedicalSim3D extends SimpleApplication {
 			hud = new SimHud(assetManager, guiNode, guiFont, settings.getWidth(), settings.getHeight());
 			hud.init();
 		});
-		step(DeployStage.CONTROLS, () -> {
-			inputController = new SimInputController(inputManager, cam, rootNode, patientRegistry, this);
-			inputController.registerMappings();
-		});
+		// הקלט נבנה כאן אבל נרשם רק ב-beginExercise, כשמסך הטעינה נעלם
+		step(DeployStage.CONTROLS,
+				() -> inputController = new SimInputController(inputManager, cam, rootNode, patientRegistry, this));
 		// הפריים הנוכחי רק מציג את מסך הטעינה עם השלב הראשון; הבנייה מתחילה בפריים הבא.
 		// כל שלב מכריז על השלב שאחריו בסופו, כך שהפריים שמצויר ביניהם כבר מראה אותו.
 		onDeployProgress.accept(DeployStage.ARENA);
+	}
+
+	/**
+	 * נקרא כשמסך הטעינה נעלם (אחרי לפחות 7 שניות, או בסוף בנייה ארוכה יותר): רק מכאן
+	 * התרגיל רץ - השעון מתחיל מ-00:00, ותנועה וקלט נדלקים.
+	 */
+	private void beginExercise() {
+		if (patientRegistry == null || inputController == null) {
+			return; // חזרה לתפריט באמצע, או שהבנייה לא הושלמה
+		}
+		totalSecondsElapsed = 0;
+		timeTimer = 0;
+		hud.updateTimer(0);
+		flyCam.setEnabled(true);
+		// ה-HUD כאן הוא תצוגה בלבד (בלי כפתורים לחיצים) - מכבים את ניהול העכבר של
+		// Lemur כדי שהוא לא ידרוס בכל frame את נעילת הסמן למבט FPS
+		GuiGlobals.getInstance().setCursorEventsEnabled(false);
+		inputManager.setCursorVisible(false);
+		inputController.registerMappings();
+	}
+
+	/** true מתחילת הבנייה ועד שמסך הטעינה נעלם: התרגיל עוד לא רץ. */
+	private boolean deployScreenUp() {
+		return deployScreen != null && deployScreen.isShowing();
 	}
 
 	private void step(DeployStage stage, Runnable work) {
@@ -213,6 +228,9 @@ public class MedicalSim3D extends SimpleApplication {
 			// עדיין במסך הבחירה - הסימולציה לא התחילה
 			mainMenuScreen.update(tpf);
 			return;
+		}
+		if (deployScreenUp()) {
+			return; // מסך הטעינה עוד מוצג: התרגיל (שעון, הידרדרות, HUD) עוד לא התחיל
 		}
 		if (finished) {
 			return; // התחקיר פתוח: השעון והפצועים עוצרים
@@ -445,6 +463,7 @@ public class MedicalSim3D extends SimpleApplication {
 		if (deployScreen == null) {
 			deployScreen = new game.ui.DeployScreen(assetManager, guiNode, settings.getWidth(), settings.getHeight());
 			setDeployProgress(deployScreen::onStage);
+			deployScreen.setOnFinished(this::beginExercise);
 		}
 		mainMenuScreen = new MainMenuScreen(assetManager, guiNode, inputManager, settings.getWidth(),
 				settings.getHeight(), aiEnabled, (n, arena) -> {
