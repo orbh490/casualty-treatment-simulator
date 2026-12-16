@@ -50,6 +50,16 @@ public class MedicalInventory {
 		inventory.put("אקמול", 30); // טבליות
 	}
 
+	/** מפתחות הציוד (יציבים: ה-AI מחזיר אותם בשדה item וה-UI מתרגם אותם), ממוינים. */
+	public static java.util.List<String> itemKeys() {
+		return new java.util.ArrayList<>(new java.util.TreeSet<>(new MedicalInventory().inventory.keySet()));
+	}
+
+	/** הכמות ההתחלתית של כל פריט בתיק (לתצוגת "נשאר X מתוך Y"), לקריאה בלבד. */
+	public static java.util.Map<String, Integer> initialCounts() {
+		return java.util.Collections.unmodifiableMap(new MedicalInventory().inventory);
+	}
+
 	public boolean hasItem(String itemKey) {
 		return inventory.getOrDefault(itemKey, 0) > 0;
 	}

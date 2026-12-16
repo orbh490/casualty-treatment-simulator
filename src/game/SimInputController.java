@@ -1,7 +1,5 @@
 package game;
 
-import com.jme3.collision.CollisionResult;
-import com.jme3.collision.CollisionResults;
 import com.jme3.input.InputManager;
 import com.jme3.input.KeyInput;
 import com.jme3.input.MouseInput;
@@ -65,17 +63,10 @@ public class SimInputController implements ActionListener {
 			return;
 		}
 
+		// בוחרים פצוע לפי "תיבת בחירה" שצמודה לגוף השוכב: הרשת עצמה מונפשת בכרטיס
+		// הגרפי, ובשביל המעבד היא עדיין עומדת בתנוחת המנוחה, כך שקרן לא פוגעת בה.
 		Ray ray = new Ray(cam.getLocation(), cam.getDirection());
-		CollisionResults results = new CollisionResults();
-		rootNode.collideWith(ray, results);
-
-		if (results.size() == 0) {
-			return;
-		}
-
-		CollisionResult closest = results.getClosestCollision();
-		Spatial hitSpatial = closest.getGeometry();
-		String patientId = patientRegistry.resolvePatientId(hitSpatial);
+		String patientId = patientRegistry.pick(ray);
 
 		if (patientId == null || !patientRegistry.contains(patientId)) {
 			sim.clearPatientDisplay();
@@ -92,6 +83,7 @@ public class SimInputController implements ActionListener {
 				return; // כבר פתוח דיאלוג טיפול
 			}
 			dialogOpen = true;
+			sim.setClockPaused(true); // השעון וההידרדרות עוצרים כל עוד מסך הטיפול פתוח
 			// הדיאלוג רץ ב-thread של Swing ולא חוסם את המשחק: אם היה נפתח מתוך ה-thread של
 			// jME, המשחק היה מפסיק לצייר עד הסגירה - ואם הדיאלוג נפתח מאחורי החלון, זה
 			// נראה כמו קיפאון מוחלט. התוצאה חוזרת ל-thread של המשחק דרך enqueue.
@@ -104,11 +96,13 @@ public class SimInputController implements ActionListener {
 				dialog.dispose();
 				sim.enqueue(() -> {
 					dialogOpen = false;
+					sim.setClockPaused(false);
 					if (!confirmed) {
 						return;
 					}
 					if (triage != 0) {
 						patient.setManualTriage(triage);
+						sim.logTriage(patientId, triage);
 					}
 					sim.showPatientStatus(patient);
 					if (!treatment.isEmpty()) {

@@ -7,18 +7,20 @@ import java.util.Random;
 
 import com.jme3.anim.AnimComposer;
 import com.jme3.asset.AssetManager;
-import com.jme3.asset.TextureKey;
+import com.jme3.bounding.BoundingBox;
+import com.jme3.collision.CollisionResults;
 import com.jme3.material.Material;
 import com.jme3.material.RenderState;
 import com.jme3.math.ColorRGBA;
 import com.jme3.math.FastMath;
+import com.jme3.math.Ray;
 import com.jme3.math.Vector3f;
 import com.jme3.scene.Geometry;
 import com.jme3.scene.Node;
 import com.jme3.scene.Spatial;
 import com.jme3.scene.control.BillboardControl;
+import com.jme3.scene.shape.Box;
 import com.jme3.scene.shape.Quad;
-import com.jme3.texture.Texture;
 import com.jme3.util.mikktspace.MikktspaceTangentGenerator;
 
 import model.Patient;
@@ -40,6 +42,16 @@ public class PatientRegistry {
 			"Head injury with suspected concussion", "Traumatic amputation of an upper limb",
 			"Blunt trauma to the abdomen", "Stab wound to the chest", "Blast injury from an explosion" };
 
+	/** כל סוגי הפציעה שהמשחק מגריל; חבילת הידע ממפה כל אחד מהם למודולים. */
+	public static java.util.List<String> injuryTypes() {
+		return java.util.List.of(INJURY_DESCRIPTIONS);
+	}
+
+	/** שמות הפצועים (מפתחות קוד יציבים; ה-UI מציג אותם בתעתיק לפי השפה). */
+	public static java.util.List<String> natoNames() {
+		return java.util.List.of(NATO_NAMES);
+	}
+
 	private static final String[] NATO_NAMES = { "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf",
 			"Hotel", "India", "Juliett", "Kilo", "Lima" };
 
@@ -50,9 +62,11 @@ public class PatientRegistry {
 	private final Map<String, Patient> patientsArea = new HashMap<>();
 	private final Map<String, BloodPool> bloodPools = new HashMap<>();
 	private final Map<String, Geometry> triageTags = new HashMap<>();
+	private final Map<String, Geometry> pickBoxes = new HashMap<>();
 
 	private float totalTime = 0;
 	private Spatial patientTemplate;
+	private CasualtyAppearance appearance;
 	private final Map<String, AnimComposer> composers = new HashMap<>();
 	private final Map<String, String> currentAnim = new HashMap<>();
 
@@ -104,14 +118,31 @@ public class PatientRegistry {
 		patientModel.setName(id);
 		patientModel.setUserData("PatientID", id);
 		patientModel.setLocalTranslation(x, GROUND_SINK, z);
+		// הפציעה נראית על הגוף, ולכל פצוע גוון עור, מבנה גוף ותנוחה משלו
+		Vector3f woundOnBody = appearance.apply(patientModel, injuryDescription, bleeding, random);
 		rootNode.attachChild(patientModel);
+		// תיבת בחירה בלתי נראית סביב הגוף השוכב (ר' pick)
+		Geometry pickBox = new Geometry(id + "_Pick", new Box(0.55f, 0.25f, 1.0f));
+		pickBox.setMaterial(pickMaterial());
+		pickBox.setCullHint(Spatial.CullHint.Always);
+		pickBox.setLocalTranslation(0, 0.2f, -0.05f);
+		((Node) patientModel).attachChild(pickBox);
+		pickBoxes.put(id, pickBox);
 		AnimComposer composer = findComposer(patientModel);
+		Vector3f wound;
 		if (composer != null) {
 			composers.put(id, composer);
-			// מתחילים בנקודה אקראית במחזור כדי שהפצועים לא ינשמו בסנכרון
 			composer.setCurrentAction("Breathe");
-			composer.setTime(AnimComposer.DEFAULT_LAYER, random.nextDouble() * 2.0);
+			// מיקום הפצע בעולם לפי תנוחת השכיבה (בתנוחת המנוחה הדמות עומדת). מחילים את
+			// האנימציה בנקודה שאחרי המעבר הרך מתנוחת המנוחה, ורק אז מחשבים.
+			composer.setTime(AnimComposer.DEFAULT_LAYER, 1.0);
+			composer.update(0);
+			wound = appearance.worldOf(patientModel, woundOnBody);
+			// מתחילים בנקודה אקראית במחזור (אחרי המעבר) כדי שהפצועים לא ינשמו בסנכרון
+			composer.setTime(AnimComposer.DEFAULT_LAYER, 0.5 + random.nextDouble() * 2.0);
 			currentAnim.put(id, "Breathe");
+		} else {
+			wound = appearance.worldOf(patientModel, woundOnBody);
 		}
 
 		// --- סמן טריאז' טקטי (Billboard) ---
@@ -134,40 +165,32 @@ public class PatientRegistry {
 
 		patientsArea.put(id, new Patient(id, hr, bp, bleeding, priority, injuryDescription));
 
-		// --- שלולית דם: מתחת לגו ולירכיים, מתפשטת כל עוד הפצוע מדמם (ר' BloodPool) ---
-		bloodPools.put(id, new BloodPool(assetManager, rootNode, id, x + 0.45f, z + 0.35f, bleeding));
+		// --- שלולית דם: מתחת לפצע, מתפשטת כל עוד הפצוע מדמם (ר' BloodPool) ---
+		bloodPools.put(id, new BloodPool(assetManager, rootNode, id, wound.x, wound.z, bleeding));
 	}
 
 	/**
-	 * מודל הפצוע נטען פעם אחת ומשוכפל לכל פצוע. זו גרסה מוקטנת (40 אלף פאות) של
-	 * המודל המקורי, עם שלד של 17 עצמות שנבנה ב-Blender ושלוש אנימציות: Breathe,
-	 * Pain ו-Death. החומר הוא PBR מלא (צבע, מפת עומק, חספוס ומתכתיות), כך
-	 * שהדמות מגיבה לתאורה במקום להיראות שטוחה.
-	 * מקור: 3D/solider/rigged/soldier_rigged.blend (וגם הסקריפט build.py שבנה אותו).
+	 * מודל הפצוע נטען פעם אחת ומשוכפל לכל פצוע. הדמות נבנתה ב-MPFB (גוף, עור, מדים,
+	 * אפוד, קסדה ומגפיים) עם שלד Mixamo, והאנימציות הן הקלטות Mixamo שהועברו לשלד:
+	 * Breathe (שכיבה ונשימה), Pain (התפתלות מכאבים), Death (מעבר משכיבה לתנוחת
+	 * מוות), ועוד Moaning, Breathless, Gesture, Unconscious ו-DeathFall לשימוש עתידי.
+	 * החומרים (PBR) מגיעים מהקובץ עצמו.
+	 * מקור: Med-Project_Archive/tools/casualty_build (build_casualty.py, retarget.py).
 	 */
 	private Spatial patientTemplate() {
 		if (patientTemplate == null) {
-			Spatial model = assetManager.loadModel("soldier/soldier_rigged.glb");
-
-			Material mat = new Material(assetManager, "Common/MatDefs/Light/PBRLighting.j3md");
-			mat.setTexture("BaseColorMap", gltfTexture("soldier/texture_diffuse.png"));
-			mat.setTexture("NormalMap", gltfTexture("soldier/texture_normal.png"));
-			mat.setFloat("NormalType", 1.0f); // מפת normal בסגנון OpenGL (כמו ב-Meshy/glTF)
-			mat.setTexture("RoughnessMap", gltfTexture("soldier/texture_roughness.png"));
-			mat.setFloat("Roughness", 1.0f);
-			mat.setTexture("MetallicMap", gltfTexture("soldier/texture_metallic.png"));
-			mat.setFloat("Metallic", 1.0f);
-			model.setMaterial(mat);
-
-			MikktspaceTangentGenerator.generate(model); // נדרש למפת ה-normal (יוצר גם עותק למצב המנוחה של השלד)
+			Spatial model = assetManager.loadModel("casualties/casualty01.glb");
+			MikktspaceTangentGenerator.generate(model); // נדרש למפות ה-normal (יוצר גם עותק למצב המנוחה של השלד)
+			// גבולות קבועים שמכסים גם עמידה וגם שכיבה: הגבולות המחושבים הם של תנוחת המנוחה
+			// (עמידה), ו-jME היה מסתיר חלקים (למשל את הקסדה) כשהם "מחוץ למסך" לפי הגבולות האלה
+			model.depthFirstTraversal(sp -> {
+				if (sp instanceof Geometry g)
+					g.setModelBound(new BoundingBox(new Vector3f(0, 0.9f, 0), 1.4f, 1.1f, 1.4f));
+			});
 			patientTemplate = model;
+			appearance = new CasualtyAppearance(assetManager, model);
 		}
 		return patientTemplate;
-	}
-
-	/** ב-glTF ציר ה-V של הטקסטורה הפוך מ-OBJ, ולכן טוענים בלי היפוך. */
-	private Texture gltfTexture(String path) {
-		return assetManager.loadTexture(new TextureKey(path, false));
 	}
 
 	private static AnimComposer findComposer(Spatial model) {
@@ -199,6 +222,7 @@ public class PatientRegistry {
 			rootNode.detachChild(patientModel);
 		}
 		composers.remove(id);
+		pickBoxes.remove(id);
 		Geometry tag = triageTags.remove(id);
 		if (tag != null) {
 			rootNode.detachChild(tag);
@@ -276,6 +300,29 @@ public class PatientRegistry {
 				}
 			}
 		}
+	}
+
+	/** הפצוע הקרוב ביותר שהקרן פוגעת בתיבת הבחירה שלו, או null. */
+	public String pick(Ray ray) {
+		String best = null;
+		float bestD = Float.MAX_VALUE;
+		for (Map.Entry<String, Geometry> e : pickBoxes.entrySet()) {
+			CollisionResults r = new CollisionResults();
+			e.getValue().collideWith(ray, r);
+			if (r.size() > 0 && r.getClosestCollision().getDistance() < bestD) {
+				bestD = r.getClosestCollision().getDistance();
+				best = e.getKey();
+			}
+		}
+		return best;
+	}
+
+	private Material pickMaterial;
+
+	private Material pickMaterial() {
+		if (pickMaterial == null)
+			pickMaterial = new Material(assetManager, "Common/MatDefs/Misc/Unshaded.j3md");
+		return pickMaterial;
 	}
 
 	/** מטפס במעלה עץ ה-Spatial שנפגע ע"י ray-cast עד ל-userdata PatientID */

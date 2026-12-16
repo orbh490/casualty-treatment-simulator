@@ -61,6 +61,9 @@ public class SceneEnvironment {
 		// מיקום המצלמה (העיניים של החובש בשטח)
 		cam.setLocation(new Vector3f(0, 2f, 0));
 		cam.lookAt(new Vector3f(0, 0, 6f), Vector3f.UNIT_Y);
+		// ברירת המחדל של jME היא מישור קרוב של מטר: כל מה שקרוב יותר מזה פשוט לא מצויר,
+		// ולכן כשהתקרבו לפצוע הקסדה (ואחריה הראש) נעלמה. 5 ס"מ מספיק לכל מה שבשטח.
+		cam.setFrustumPerspective(45f, (float) cam.getWidth() / cam.getHeight(), 0.05f, 1000f);
 		flyCam.setMoveSpeed(10f);
 
 		// --- ידיים לחובש עם תאורה ועומק מתקדמים (PBR) ---
