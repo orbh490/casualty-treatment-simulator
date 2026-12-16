@@ -150,7 +150,7 @@ final class Strings {
 		s("treat.ask", "מה אתם עושים עכשיו בשטח?", "What are you doing now?");
 		s("treat.placeholder", "תארו את הטיפול במילים שלכם, כמו בדיווח בקשר", "Describe the treatment in your own words, as in a radio report");
 		s("treat.note", "הציוד נבדק מול התיק. פריט שאין בתיק לא יופעל.", "Items are checked against your kit. An item you do not carry is not applied.");
-		s("treat.lastAi", "תגובה אחרונה מה-AI", "Last AI response");
+		s("treat.lastAi", "תגובה אחרונה מהבינה המלאכותית", "Last AI response");
 		s("treat.send", "שליחת טיפול", "Send treatment");
 		s("treat.save", "שמירת סיווג", "Save triage");
 
