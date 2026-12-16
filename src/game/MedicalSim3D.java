@@ -15,8 +15,8 @@ import java.util.Set;
 import java.util.List;
 
 import knowledge.KnowledgePack;
+import ui.DebriefInfo;
 import ui.DebriefWindow;
-import ui.LoadingPanel;
 import ui.StartupWindow;
 import ui.InventoryWindow;
 
@@ -41,6 +41,11 @@ public class MedicalSim3D extends SimpleApplication {
 	private game.ui.DeployScreen deployScreen;
 	/** מסך הפתיחה: האם ה-AI זמין (משפיע על מה שהתפריט מציג). */
 	private boolean aiEnabled = true;
+	/** התרגיל הנוכחי, לתחקיר. */
+	private int exercisePatients;
+	private Arena.Preset exerciseArena;
+	/** true אחרי סיום התרגיל: הזירה קפואה מאחורי חלון התחקיר עד "תרגיל חדש". */
+	private boolean finished;
 
 	/** B7: מספר התרגיל הנוכחי. תשובת AI שמגיעה אחרי "תרגיל חדש" שייכת לתרגיל קודם ונזרקת. */
 	private int runId = 0;
@@ -125,6 +130,9 @@ public class MedicalSim3D extends SimpleApplication {
 	 */
 	private void startSimulation(int patientCount, Arena.Preset arena) {
 		mainMenuScreen.hide();
+		exercisePatients = patientCount;
+		exerciseArena = arena;
+		finished = false;
 		beforeArena = new SceneSnapshot(new HashSet<>(rootNode.getChildren()), new HashSet<>(guiNode.getChildren()),
 				lightsOf(rootNode),
 				new ArrayList<>(viewPort.getProcessors()), viewPort.getBackgroundColor().clone(),
@@ -203,6 +211,9 @@ public class MedicalSim3D extends SimpleApplication {
 			// עדיין במסך הבחירה - הסימולציה לא התחילה
 			mainMenuScreen.update(tpf);
 			return;
+		}
+		if (finished) {
+			return; // התחקיר פתוח: השעון והפצועים עוצרים
 		}
 
 		patientRegistry.updateBreathing(tpf);
@@ -296,16 +307,56 @@ public class MedicalSim3D extends SimpleApplication {
 	}
 
 	void endSimulation() {
+		if (finished) {
+			return; // כבר הסתיים (למשל F אחרי שכולם פונו)
+		}
+		finished = true;
 		String simData = simulationLog.buildDebriefInput(patientRegistry.all());
 
-		// חלון התחקיר הגרפי, עם אנימציית ההמתנה של מסך הפתיחה
-		DebriefWindow debriefWindow = new DebriefWindow();
+		List<DebriefInfo.CasualtyResult> casualties = new ArrayList<>();
+		for (Patient p : patientRegistry.all()) {
+			casualties.add(new DebriefInfo.CasualtyResult(p.getId(), p.isTriageLocked() ? p.getTriagePriority() : 0,
+					p.isEvacuated(), p.isDead()));
+		}
+		casualties.sort(java.util.Comparator.comparingInt(c -> PatientRegistry.natoNames().indexOf(c.id())));
+		DebriefInfo info = new DebriefInfo(exercisePatients, exerciseArena, totalSecondsElapsed, casualties,
+				List.copyOf(simulationLog.events()));
+
+		// הזירה נשארת פתוחה וקפואה מאחורי התחקיר: בלי קלט משחק, עם סמן חופשי
+		removeGameInput();
+		flyCam.setEnabled(false);
+		inputManager.setCursorVisible(true);
+
+		// "תרגיל חדש" וגם סגירת החלון מחזירים לתפריט - פעם אחת בלבד
+		java.util.concurrent.atomic.AtomicBoolean back = new java.util.concurrent.atomic.AtomicBoolean();
+		Runnable toMenu = () -> {
+			if (back.compareAndSet(false, true)) {
+				backToMenu();
+			}
+		};
+		DebriefWindow debriefWindow = new DebriefWindow(info, toMenu);
+		debriefWindow.addWindowListener(new java.awt.event.WindowAdapter() {
+			@Override
+			public void windowClosed(java.awt.event.WindowEvent e) {
+				toMenu.run();
+			}
+		});
 		debriefWindow.setLocationRelativeTo(null);
 		debriefWindow.setVisible(true);
 		runDebrief(debriefWindow, simData, simulationLog.size(), scenario == null ? 0 : scenario.modules().size());
+	}
 
-		// סוגרים את חלון הסימולטור כדי שלא יישאר תקוע מאחורי חלון התחקיר
-		stop();
+	private void removeGameInput() {
+		if (inputController == null) {
+			return;
+		}
+		for (String m : new String[] { "Interact", "Treat", "OpenInventory", "EndSim" }) {
+			if (inputManager.hasMapping(m)) {
+				inputManager.deleteMapping(m);
+			}
+		}
+		inputManager.removeListener(inputController);
+		inputController = null;
 	}
 
 	/**
@@ -329,15 +380,8 @@ public class MedicalSim3D extends SimpleApplication {
 		if (deployScreen != null) {
 			deployScreen.hide(); // אם החזרה קרתה באמצע הבנייה
 		}
-		if (inputController != null) {
-			for (String m : new String[] { "Interact", "Treat", "OpenInventory", "EndSim" }) {
-				if (inputManager.hasMapping(m)) {
-					inputManager.deleteMapping(m);
-				}
-			}
-			inputManager.removeListener(inputController);
-			inputController = null;
-		}
+		removeGameInput();
+		finished = false;
 		if (beforeArena != null) {
 			for (com.jme3.scene.Spatial sp : new ArrayList<>(rootNode.getChildren())) {
 				if (!beforeArena.root().contains(sp)) {
@@ -399,11 +443,8 @@ public class MedicalSim3D extends SimpleApplication {
 	/** קריאת תחקיר אחת; גם "נסה שוב" מגיע לכאן (אחרי שהמשחק כבר נסגר). */
 	public static void runDebrief(DebriefWindow window, String simData, int events, int modules) {
 		window.showLoading();
-		LoadingPanel steps = window.loading();
-		steps.ok(0, events + " אירועים");
-		steps.ok(1, modules > 0 ? modules + " מודולים" : "בלי חבילת ידע");
-		steps.start(2);
-		AiTreatmentService.generateDebrief(simData, new AiTreatmentService.AiDebriefCallback() {
+		window.progress(events, modules);
+		AiTreatmentService.generateDebrief(simData, i18n.I18n.lang(), new AiTreatmentService.AiDebriefCallback() {
 			@Override
 			public void onReport(String report) {
 				window.showReport(report);
@@ -412,6 +453,11 @@ public class MedicalSim3D extends SimpleApplication {
 			@Override
 			public void onError(String message) {
 				window.showError(message, simData, () -> runDebrief(window, simData, events, modules));
+			}
+
+			@Override
+			public void onError(network.AiError error, String message) {
+				window.showError(error, simData, () -> runDebrief(window, simData, events, modules));
 			}
 		});
 	}
