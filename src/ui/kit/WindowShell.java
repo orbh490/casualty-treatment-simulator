@@ -92,6 +92,54 @@ public final class WindowShell {
 		});
 	}
 
+	/** כפתור סגירה עגול עם X מצויר (הגופן לא כולל את התו ✕). */
+	public static JComponent closeButton(Runnable action) {
+		JComponent b = new JComponent() {
+			boolean hover;
+			{
+				setPreferredSize(new java.awt.Dimension(32, 32));
+				setMaximumSize(getPreferredSize());
+				setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+				addMouseListener(new MouseAdapter() {
+					@Override
+					public void mouseClicked(MouseEvent e) {
+						action.run();
+					}
+
+					@Override
+					public void mouseEntered(MouseEvent e) {
+						hover = true;
+						repaint();
+					}
+
+					@Override
+					public void mouseExited(MouseEvent e) {
+						hover = false;
+						repaint();
+					}
+				});
+			}
+
+			@Override
+			protected void paintComponent(Graphics g0) {
+				Graphics2D g = (Graphics2D) g0.create();
+				g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+				if (hover) {
+					g.setColor(Theme.FILL_HOVER);
+					g.fillOval(0, 0, 32, 32);
+				}
+				g.setColor(hover ? Theme.TEXT : Theme.TEXT_2);
+				g.setStroke(new java.awt.BasicStroke(1.7f, java.awt.BasicStroke.CAP_ROUND,
+						java.awt.BasicStroke.JOIN_ROUND));
+				g.draw(new java.awt.geom.Line2D.Float(11, 11, 21, 21));
+				g.draw(new java.awt.geom.Line2D.Float(21, 11, 11, 21));
+				g.dispose();
+			}
+		};
+		b.setToolTipText(i18n.I18n.t("common.close"));
+		return b;
+	}
+
 	public static KeyStroke esc() {
 		return KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0);
 	}

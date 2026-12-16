@@ -146,7 +146,7 @@ final class Strings {
 		s("treat.optional", "לא חובה. בלי בחירה הסיווג לא משתנה", "Optional. Leave it to keep the current category");
 		s("treat.desc.1", "דחוף לפינוי", "Urgent evacuation");
 		s("treat.desc.2", "נושם בכוחות עצמו", "Breathing on their own");
-		s("treat.desc.3", "פצוע קל, הולך ונושם", "Minor, walking and breathing");
+		s("treat.desc.3", "פצוע קל, הולך ונושם", "Walking wounded");
 		s("treat.ask", "מה אתם עושים עכשיו בשטח?", "What are you doing now?");
 		s("treat.placeholder", "תארו את הטיפול במילים שלכם, כמו בדיווח בקשר", "Describe the treatment in your own words, as in a radio report");
 		s("treat.note", "הציוד נבדק מול התיק. פריט שאין בתיק לא יופעל.", "Items are checked against your kit. An item you do not carry is not applied.");
