@@ -187,6 +187,13 @@ final class Strings {
 		s("debrief.copied", "הועתק", "Copied");
 		s("debrief.logTitle", "יומן האירועים של התרגיל", "Exercise event log");
 		s("debrief.err", "התחקיר לא נכתב: {0} יומן האירועים נשמר למטה.", "The debrief was not written: {0} The event log is kept below.");
+		s("debrief.ev.triage", "סווג {0}", "Triaged {0}");
+		s("debrief.ev.death", "אין סימני חיים", "No vital signs");
+		s("debrief.ev.notJudged", "הטיפול לא נבדק", "Treatment not checked");
+		s("debrief.casualties", "פצועים", "Casualties");
+		s("debrief.report", "התחקיר", "Debrief");
+		s("debrief.writing", "כותב תחקיר", "Writing the debrief");
+		s("debrief.scenario", "{0}, זירת {1}", "{0}, {1} arena");
 		s("debrief.noLog", "אין אירועים ביומן.", "No events in the log.");
 
 		// ---------------------------------------------------------------- שגיאות AI (B6)

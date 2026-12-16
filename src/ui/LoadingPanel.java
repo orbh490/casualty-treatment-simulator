@@ -4,18 +4,17 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.awt.font.TextAttribute;
-import java.awt.font.TextLayout;
 import java.awt.geom.Path2D;
-import java.text.AttributedString;
 import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.JComponent;
+
+import ui.kit.Paint;
+import ui.kit.Text;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
@@ -29,11 +28,12 @@ public class LoadingPanel extends JComponent {
 
 	public static final Color OLIVE = new Color(58, 72, 43);
 	public static final Color SAND = new Color(240, 237, 227);
-	private static final Color TRACE = new Color(74, 104, 46);
-	private static final Color GRID = new Color(222, 217, 200);
-	private static final Color MUTED = new Color(128, 124, 110);
-	private static final Color WARN = new Color(176, 120, 20);
-	private static final Color FAIL = new Color(170, 40, 30);
+	private static final Color TRACE = Theme.MONITOR;
+	private static final Color MONITOR_BG = new Color(8, 11, 8, 200);
+	private static final Color GRID = new Color(95, 197, 135, 18);
+	private static final Color MUTED = Theme.TEXT_MUTED;
+	private static final Color WARN = Theme.WARN;
+	private static final Color FAIL = Theme.ERROR;
 
 	public enum State {
 		PENDING, RUNNING, OK, WARN, FAIL
@@ -56,8 +56,8 @@ public class LoadingPanel extends JComponent {
 
 	private final List<Step> steps = new ArrayList<>();
 	private final Timer timer;
-	private final Font labelFont = new Font("Arial", Font.PLAIN, 15);
-	private final Font detailFont = new Font("Arial", Font.PLAIN, 12);
+	private final Font labelFont = Theme.font(15f);
+	private final Font detailFont = Theme.font(12.5f);
 
 	private float[] ys = new float[0]; // גובה הקו לכל עמודת פיקסלים (NaN = עוד לא צויר)
 	private double head; // מיקום ראש הסריקה בפיקסלים
@@ -67,8 +67,7 @@ public class LoadingPanel extends JComponent {
 
 	public LoadingPanel(List<String> stepLabels) {
 		setSteps(stepLabels);
-		setOpaque(true);
-		setBackground(SAND);
+		setOpaque(false);
 		timer = new Timer(1000 / 30, e -> tick());
 		timer.start();
 	}
@@ -181,21 +180,27 @@ public class LoadingPanel extends JComponent {
 		Graphics2D g = (Graphics2D) g0.create();
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-		g.setColor(getBackground());
-		g.fillRect(0, 0, getWidth(), getHeight());
+		g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+		if (isOpaque()) {
+			g.setColor(getBackground());
+			g.fillRect(0, 0, getWidth(), getHeight());
+		}
 		paintTrace(g);
 		paintSteps(g);
 		g.dispose();
 	}
 
+	/** מסך מוניטור כהה ועגול עם רשת עדינה וקו ירוק זוהר. */
 	private void paintTrace(Graphics2D g) {
-		int w = getWidth() - 2 * PAD, top = 14, h = TRACE_H - 24, mid = top + (int) (h * 0.68);
+		int w = getWidth() - 2 * PAD, top = 6, h = TRACE_H - 12, mid = top + (int) (h * 0.64);
+		Paint.round(g, PAD - 10, top, w + 20, h, 14, MONITOR_BG);
+		Paint.roundStroke(g, PAD - 10, top, w + 20, h, 14, Theme.HAIRLINE, 1f);
 		g.setColor(GRID);
 		g.setStroke(new BasicStroke(1f));
-		for (int x = PAD; x <= PAD + w; x += 20) {
-			g.drawLine(x, top, x, top + h);
+		for (int x = PAD + 10; x < PAD + w; x += 22) {
+			g.drawLine(x, top + 8, x, top + h - 8);
 		}
-		for (int y = top; y <= top + h; y += 20) {
+		for (int y = top + 12; y < top + h - 6; y += 22) {
 			g.drawLine(PAD, y, PAD + w, y);
 		}
 		if (ys.length != w || w <= 0) {
@@ -212,7 +217,7 @@ public class LoadingPanel extends JComponent {
 				pen = false;
 				continue;
 			}
-			double y = mid - v * h * 0.62;
+			double y = mid - v * h * 0.55;
 			if (pen) {
 				path.lineTo(PAD + x, y);
 			} else {
@@ -220,96 +225,78 @@ public class LoadingPanel extends JComponent {
 				pen = true;
 			}
 		}
+		g.setColor(Theme.alpha(TRACE, 0.18f));
+		g.setStroke(new BasicStroke(6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.draw(path);
 		g.setColor(TRACE);
-		g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 		g.draw(path);
 		float hv = ys[Math.floorMod(hx, w)];
 		if (!Float.isNaN(hv)) {
-			g.setColor(OLIVE);
-			int hy = (int) (mid - hv * h * 0.62);
-			g.fillOval(PAD + hx - 4, hy - 4, 8, 8);
+			int hy = (int) (mid - hv * h * 0.55);
+			Paint.dot(g, PAD + hx, hy, 7, Theme.alpha(TRACE, 0.25f));
+			Paint.dot(g, PAD + hx, hy, 3.5f, Theme.TEXT);
 		}
 	}
 
 	private void paintSteps(Graphics2D g) {
-		int right = getWidth() - PAD;
+		boolean rtl = i18n.I18n.rtl();
+		int l = PAD, r = getWidth() - PAD;
 		int y = TRACE_H + 8;
 		for (Step s : steps) {
 			int cy = y + ROW_H / 2;
-			paintMark(g, s.state, right - 9, cy);
+			paintMark(g, s.state, rtl ? r - 9 : l + 9, cy);
+			float tl = rtl ? l : l + 28, tr = rtl ? r - 28 : r;
+			Color c = s.state == State.PENDING ? MUTED : s.state == State.RUNNING ? Theme.TEXT : Theme.TEXT_SOFT;
 			g.setFont(labelFont);
-			g.setColor(s.state == State.PENDING ? MUTED : OLIVE);
-			FontMetrics fm = g.getFontMetrics();
-			int textRight = right - 28;
-			drawRtl(g, s.label, textRight, cy + fm.getAscent() / 2 - 2);
+			float lw = Text.width(g, s.label);
+			Paint.text(g, s.label, labelFont, c, tl, tr, cy + 5, -1);
 			if (!s.detail.isEmpty()) {
-				g.setFont(detailFont);
-				g.setColor(s.state == State.FAIL ? FAIL : s.state == State.WARN ? WARN : MUTED);
-				FontMetrics dm = g.getFontMetrics();
-				int maxW = textRight - fm.stringWidth(s.label) - 16 - PAD;
-				String d = fit(s.detail, dm, maxW);
-				drawRtl(g, d, PAD + Math.min(maxW, dm.stringWidth(d)), cy + dm.getAscent() / 2 - 2);
+				Color dc = s.state == State.FAIL ? FAIL : s.state == State.WARN ? WARN : MUTED;
+				float maxW = tr - tl - lw - 16;
+				String d = Paint.fit(g, s.detail, detailFont, maxW);
+				Paint.text(g, d, detailFont, dc, tl, tr, cy + 5, 1);
 			}
 			y += ROW_H;
 		}
 	}
 
-	/**
-	 * מצייר טקסט עברי (גם עם מילים באנגלית בתוכו) בכיוון ימין-לשמאל, מיושר לימין
-	 * ב-xRight. drawString רגיל מניח כיוון שמאל-לימין ומבלגן שורות מעורבות.
-	 */
-	private static void drawRtl(Graphics2D g, String text, int xRight, int baseline) {
-		if (text.isEmpty()) {
-			return;
-		}
-		AttributedString as = new AttributedString(text);
-		as.addAttribute(TextAttribute.FONT, g.getFont());
-		as.addAttribute(TextAttribute.RUN_DIRECTION, TextAttribute.RUN_DIRECTION_RTL);
-		TextLayout layout = new TextLayout(as.getIterator(), g.getFontRenderContext());
-		layout.draw(g, xRight - layout.getAdvance(), baseline);
-	}
-
-	private static String fit(String text, FontMetrics fm, int width) {
-		if (fm.stringWidth(text) <= width) {
-			return text;
-		}
-		String t = text;
-		while (t.length() > 1 && fm.stringWidth(t + "…") > width) {
-			t = t.substring(0, t.length() - 1);
-		}
-		return t + "…";
-	}
-
 	private void paintMark(Graphics2D g, State state, int cx, int cy) {
-		g.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 		switch (state) {
 		case PENDING -> {
-			g.setColor(GRID.darker());
-			g.drawOval(cx - 6, cy - 6, 12, 12);
+			g.setColor(new Color(255, 255, 255, 50));
+			g.setStroke(new BasicStroke(1.4f));
+			g.drawOval(cx - 7, cy - 7, 14, 14);
 		}
 		case RUNNING -> {
 			// קשת מסתובבת
-			g.setColor(TRACE);
+			g.setColor(new Color(255, 255, 255, 30));
+			g.drawOval(cx - 7, cy - 7, 14, 14);
+			g.setColor(Theme.TEXT);
 			int a = (int) ((clock * 360) % 360);
-			g.drawArc(cx - 7, cy - 7, 14, 14, -a, 270);
+			g.drawArc(cx - 7, cy - 7, 14, 14, -a, 100);
 		}
 		case OK -> {
+			Paint.dot(g, cx, cy, 9, Theme.alpha(TRACE, 0.2f));
 			g.setColor(TRACE);
 			Path2D p = new Path2D.Float();
-			p.moveTo(cx - 6, cy);
-			p.lineTo(cx - 2, cy + 5);
-			p.lineTo(cx + 7, cy - 6);
+			p.moveTo(cx - 4, cy);
+			p.lineTo(cx - 1, cy + 3);
+			p.lineTo(cx + 4.5f, cy - 3.5f);
 			g.draw(p);
 		}
 		case WARN -> {
+			Paint.dot(g, cx, cy, 9, Theme.alpha(WARN, 0.2f));
 			g.setColor(WARN);
-			g.drawLine(cx, cy - 7, cx, cy + 2);
-			g.fillOval(cx - 2, cy + 5, 4, 4);
+			g.drawLine(cx, cy - 4, cx, cy + 1);
+			g.fillOval(cx - 1, cy + 3, 3, 3);
 		}
 		case FAIL -> {
+			Paint.dot(g, cx, cy, 9, Theme.alpha(FAIL, 0.2f));
 			g.setColor(FAIL);
-			g.drawLine(cx - 6, cy - 6, cx + 6, cy + 6);
-			g.drawLine(cx + 6, cy - 6, cx - 6, cy + 6);
+			g.drawLine(cx - 3, cy - 3, cx + 3, cy + 3);
+			g.drawLine(cx + 3, cy - 3, cx - 3, cy + 3);
 		}
 		}
 	}
