@@ -98,8 +98,10 @@ final class Strings {
 		s("deploy.title.mci", "אר״ן: {0}", "Mass casualty: {0}");
 		s("deploy.title.single", "פצוע בודד", "Single casualty");
 		s("deploy.title.custom", "תרחיש מותאם: {0}", "Custom scenario: {0}");
-		s("deploy.brief", "דווח על {0} בזירה. העריכו, סווגו, טפלו ופנו בסדר הנכון.",
-				"{0} reported on scene. Assess, triage, treat and evacuate in the right order.");
+		s("deploy.brief", "דווח על {0} בזירה. {1} העריכו, סווגו, טפלו ופנו בסדר הנכון.",
+				"{0} reported on scene. {1} Assess, triage, treat and evacuate in the right order.");
+		s("deploy.next", "הטיפ הבא", "Next tip");
+		s("deploy.more", "ועוד {0}", "{0} more");
 		s("deploy.notAssessed", "טרם נבדק", "Not assessed");
 		s("deploy.tip", "טיפ {0} מתוך {1}", "Tip {0} of {1}");
 		s("deploy.tip.1", "פצוע מדמם מאבד 3 נקודות לחץ דם סיסטולי כל 5 שניות. מתחת ל-85 הוא מאבד הכרה.",
