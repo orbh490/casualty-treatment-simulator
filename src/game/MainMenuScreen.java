@@ -21,6 +21,7 @@ import com.jme3.scene.Node;
 import game.ui.CanvasSprite;
 import game.ui.GuiPointer;
 import game.ui.Hotspots;
+import game.ui.LearnScreen;
 import i18n.I18n;
 import i18n.Lang;
 import ui.Theme;
@@ -42,7 +43,8 @@ public class MainMenuScreen implements GuiPointer.Target {
 	private static final int MARGIN = 24;
 	private static final int PANEL_W = 440;
 	private static final int PAD = 30;
-	private static final int KEYS_W = 300, KEYS_H = 196;
+	private static final int KEYS_W = 300, KEYS_H = 224;
+	private static final int LEARN_H = 190;
 
 	private enum Scenario {
 		NONE, MCI, SINGLE, CUSTOM
@@ -64,6 +66,8 @@ public class MainMenuScreen implements GuiPointer.Target {
 	private Shade shade;
 	private Panel panel;
 	private Keys keys;
+	private Learn learnCard;
+	private final LearnScreen learn;
 	private boolean shown;
 
 	private BackgroundFlipbook background, fadingIn;
@@ -78,6 +82,8 @@ public class MainMenuScreen implements GuiPointer.Target {
 		this.screenHeight = screenHeight;
 		this.aiEnabled = aiEnabled;
 		this.onStart = onStart;
+		this.learn = new LearnScreen(assetManager, guiNode, screenWidth, screenHeight,
+				() -> guiNode.attachChild(root));
 		for (Arena.Preset p : Arena.Preset.values()) {
 			try {
 				thumbs[p.ordinal()] = ImageIO.read(new File("Models", backgroundFor(p)));
@@ -95,9 +101,11 @@ public class MainMenuScreen implements GuiPointer.Target {
 		shade = new Shade();
 		panel = new Panel();
 		keys = new Keys();
+		learnCard = new Learn();
 		shade.attachTo(root);
 		panel.attachTo(root);
 		keys.attachTo(root);
+		learnCard.attachTo(root);
 		layout();
 		guiNode.attachChild(root);
 		pointer.add(this);
@@ -111,10 +119,12 @@ public class MainMenuScreen implements GuiPointer.Target {
 		panel.setTopLeft(panelX, screenHeight - MARGIN, 3f);
 		float keysX = rtl ? MARGIN + 4 : screenWidth - MARGIN - 4 - KEYS_W;
 		keys.setPosition(keysX, MARGIN + 4, 3f);
+		learnCard.setPosition(keysX, MARGIN + 4 + KEYS_H + 14, 3f);
 		shade.setPosition(0, 0, 2f);
 		shade.redraw();
 		panel.redraw();
 		keys.redraw();
+		learnCard.redraw();
 	}
 
 	// ---------------------------------------------------------------- בחירה
@@ -172,6 +182,15 @@ public class MainMenuScreen implements GuiPointer.Target {
 		}
 	}
 
+	/** מסך הלמידה מחליף את לוחות התפריט, על אותו רקע; סגירה מחזירה אותם. */
+	private void openLearn(LearnScreen.Tab tab) {
+		root.removeFromParent();
+		if (learnCard.hot.clearHover()) {
+			learnCard.redraw();
+		}
+		learn.open(tab);
+	}
+
 	// ---------------------------------------------------------------- קלט
 
 	@Override
@@ -179,16 +198,52 @@ public class MainMenuScreen implements GuiPointer.Target {
 		if (!shown) {
 			return;
 		}
-		boolean changed = panel.contains(x, y) ? panel.hot.hover(panel.localX(x), panel.localY(y))
-				: panel.hot.clearHover();
-		if (changed) {
-			panel.redraw();
+		if (learn.isOpen()) {
+			learn.moved(x, y);
+			return;
+		}
+		hover(panel, panel.hot, x, y);
+		hover(learnCard, learnCard.hot, x, y);
+	}
+
+	private static void hover(CanvasSprite c, Hotspots hot, float x, float y) {
+		if (c.contains(x, y) ? hot.hover(c.localX(x), c.localY(y)) : hot.clearHover()) {
+			c.redraw();
 		}
 	}
 
 	@Override
+	public void pressed(float x, float y) {
+		if (shown && learn.isOpen()) {
+			learn.pressed(x, y);
+		}
+	}
+
+	@Override
+	public void scrolled(float x, float y, float notches) {
+		if (shown && learn.isOpen()) {
+			learn.scrolled(x, y, notches);
+		}
+	}
+
+	@Override
+	public boolean consumes(int keyCode) {
+		return shown && learn.consumes(keyCode);
+	}
+
+	@Override
 	public boolean clicked(float x, float y) {
-		if (!shown || !panel.contains(x, y)) {
+		if (!shown) {
+			return false;
+		}
+		if (learn.isOpen()) {
+			return learn.clicked(x, y);
+		}
+		if (learnCard.contains(x, y)) {
+			learnCard.hot.click(learnCard.localX(x), learnCard.localY(y));
+			return true;
+		}
+		if (!panel.contains(x, y)) {
 			return false;
 		}
 		panel.hot.click(panel.localX(x), panel.localY(y));
@@ -198,6 +253,10 @@ public class MainMenuScreen implements GuiPointer.Target {
 	@Override
 	public void key(int keyCode) {
 		if (!shown) {
+			return;
+		}
+		if (learn.isOpen()) {
+			learn.key(keyCode);
 			return;
 		}
 		if (keyCode == KeyInput.KEY_RETURN || keyCode == KeyInput.KEY_NUMPADENTER) {
@@ -235,7 +294,7 @@ public class MainMenuScreen implements GuiPointer.Target {
 		protected void paint(Graphics2D g) {
 			hot.clear();
 			int w = width(), h = height();
-			Paint.round(g, 0, 0, w, h, 20, new Color(20, 24, 18, 220));
+			Paint.round(g, 0, 0, w, h, 20, Theme.MENU_PANEL);
 			Paint.roundStroke(g, 0, 0, w, h, 20, Theme.HAIRLINE, 1f);
 			boolean rtl = I18n.rtl();
 			float l = PAD, r = w - PAD;
@@ -326,7 +385,7 @@ public class MainMenuScreen implements GuiPointer.Target {
 		}
 
 		private void label(Graphics2D g, String s, float l, float r, float y) {
-			Paint.text(g, s, Theme.font(13f), Theme.TEXT_MUTED, l, r, y, -1);
+			Paint.text(g, s, Theme.font(13f), Theme.TEXT_2, l, r, y, -1);
 		}
 
 		private void option(Graphics2D g, Scenario s, String name, String detail, float l, float r, float y) {
@@ -440,13 +499,14 @@ public class MainMenuScreen implements GuiPointer.Target {
 		@Override
 		protected void paint(Graphics2D g) {
 			int w = width(), h = height();
-			Paint.round(g, 0, 0, w, h, 16, new Color(20, 24, 18, 204));
+			Paint.round(g, 0, 0, w, h, 16, Theme.MENU_PANEL);
 			Paint.roundStroke(g, 0, 0, w, h, 16, Theme.HAIRLINE, 1f);
 			float l = 18, r = w - 18;
-			Paint.text(g, I18n.t("menu.keys"), Theme.font(13f), Theme.TEXT_MUTED, l, r, 30, -1);
+			Paint.text(g, I18n.t("menu.keys"), Theme.font(13f), Theme.TEXT_2, l, r, 30, -1);
 			String[][] rows = { { "W", "A", "S", "D", I18n.t("menu.key.move") },
 					{ I18n.t("menu.key.lmb"), I18n.t("menu.key.vitals") }, { I18n.t("menu.key.rmb"), I18n.t("menu.key.treat") },
-					{ "I", I18n.t("menu.key.kit") }, { "F", I18n.t("menu.key.end") } };
+					{ "I", I18n.t("menu.key.kit") }, { "F", I18n.t("menu.key.end") },
+					{ "Esc", I18n.t("menu.key.pause") } };
 			boolean rtl = I18n.rtl();
 			float y = 50;
 			Font capF = Theme.font(11f);
@@ -476,6 +536,81 @@ public class MainMenuScreen implements GuiPointer.Target {
 				Paint.text(g, row[row.length - 1], Theme.font(13f), Theme.TEXT_SOFT, tl, tr, y + 15, -1);
 				y += 28;
 			}
+		}
+	}
+
+	/** כרטיס הלמידה, מעל כרטיס המקשים: הסכמה והפציעות הנפוצות. */
+	private final class Learn extends CanvasSprite {
+		final Hotspots hot = new Hotspots();
+
+		Learn() {
+			super(assetManager, "MenuLearn", KEYS_W, LEARN_H);
+		}
+
+		@Override
+		protected void paint(Graphics2D g) {
+			hot.clear();
+			int w = width(), h = height();
+			Paint.round(g, 0, 0, w, h, 16, Theme.MENU_PANEL);
+			Paint.roundStroke(g, 0, 0, w, h, 16, Theme.HAIRLINE, 1f);
+			Paint.text(g, I18n.t("menu.learn"), Theme.font(13f), Theme.TEXT_2, 18, w - 18, 30, -1);
+			row(g, LearnScreen.Tab.SCHEME, "menu.learn.scheme", 44);
+			row(g, LearnScreen.Tab.PROTOCOLS, "menu.learn.protocols", 44 + 62 + 8);
+		}
+
+		private void row(Graphics2D g, LearnScreen.Tab tab, String key, float y) {
+			boolean rtl = I18n.rtl(), hov = hot.isHover(tab.name());
+			float l = 12, r = width() - 12, rh = 62;
+			Paint.round(g, l, y, r - l, rh, 12, hov ? Theme.FILL_HOVER : new Color(255, 255, 255, 6));
+			Paint.roundStroke(g, l, y, r - l, rh, 12, Theme.OUTLINE, 1f);
+			float ix = rtl ? r - 14 - 34 : l + 14;
+			Paint.round(g, ix, y + 14, 34, 34, 10, Theme.FILL);
+			if (tab == LearnScreen.Tab.SCHEME) {
+				steps(g, ix + 17, y + 31);
+			} else {
+				bandage(g, ix + 17, y + 31);
+			}
+			float tl = rtl ? l + 30 : ix + 46, tr = rtl ? ix - 12 : r - 30;
+			Paint.text(g, I18n.t(key), Theme.font(Weight.MEDIUM, 16f), Theme.TEXT, tl, tr, y + 28, -1);
+			Paint.text(g, I18n.t(key + ".desc"), Theme.font(13f), Theme.TEXT_SOFT, tl, tr, y + 47, -1);
+			// חץ בצד הסוף: הכפתור פותח מסך
+			float cx = rtl ? l + 16 : r - 16, d = rtl ? -2.5f : 2.5f;
+			Path2D p = new Path2D.Float();
+			p.moveTo(cx - d, y + 26);
+			p.lineTo(cx + d, y + 31);
+			p.lineTo(cx - d, y + 36);
+			g.setColor(hov ? Theme.TEXT : Theme.TEXT_MUTED);
+			g.setStroke(round(1.8f));
+			g.draw(p);
+			hot.add(tab.name(), l, y, r - l, rh, () -> openLearn(tab));
+		}
+
+		private java.awt.BasicStroke round(float width) {
+			return new java.awt.BasicStroke(width, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND);
+		}
+
+		/** שלבים על קו אחד. */
+		private void steps(Graphics2D g, float cx, float cy) {
+			float d = I18n.rtl() ? -1 : 1;
+			g.setColor(Theme.TEXT_2);
+			g.setStroke(round(1.6f));
+			g.draw(new java.awt.geom.Line2D.Float(cx - 6 * d, cy - 6, cx - 6 * d, cy + 6));
+			for (int i = -1; i <= 1; i++) {
+				Paint.dot(g, cx - 6 * d, cy + i * 6, 2.4f, Theme.TEXT_2);
+				g.draw(new java.awt.geom.Line2D.Float(cx - d, cy + i * 6, cx + 7 * d, cy + i * 6));
+			}
+		}
+
+		/** פלסטר באלכסון. */
+		private void bandage(Graphics2D g, float cx, float cy) {
+			java.awt.geom.AffineTransform old = g.getTransform();
+			g.rotate(-Math.PI / 4, cx, cy);
+			g.setColor(Theme.TEXT_2);
+			g.setStroke(round(1.6f));
+			g.draw(new RoundRectangle2D.Float(cx - 10, cy - 4.5f, 20, 9, 9, 9));
+			g.draw(new java.awt.geom.Line2D.Float(cx - 4, cy - 4.5f, cx - 4, cy + 4.5f));
+			g.draw(new java.awt.geom.Line2D.Float(cx + 4, cy - 4.5f, cx + 4, cy + 4.5f));
+			g.setTransform(old);
 		}
 	}
 
@@ -512,6 +647,7 @@ public class MainMenuScreen implements GuiPointer.Target {
 	// ---------------------------------------------------------------- מחזור חיים
 
 	public void update(float tpf) {
+		learn.update(tpf);
 		background.update(tpf);
 		if (fadingIn != null) {
 			fadingIn.update(tpf);
@@ -529,6 +665,7 @@ public class MainMenuScreen implements GuiPointer.Target {
 
 	public void hide() {
 		shown = false;
+		learn.close();
 		pointer.remove(this);
 		guiNode.detachChild(root);
 		background.detachFrom(guiNode);

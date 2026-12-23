@@ -204,8 +204,11 @@ public class AiTreatmentService {
 	 */
 	private static volatile String treatmentKnowledge = "";
 
-	/** פצועים שיש להם קריאת טיפול פתוחה - לא שולחים עוד אחת עד שהיא חוזרת. */
-	private static final Set<String> IN_FLIGHT = ConcurrentHashMap.newKeySet();
+	/**
+	 * פצועים שיש להם קריאת טיפול פתוחה - לא שולחים עוד אחת עד שהיא חוזרת. לפי הפצוע
+	 * עצמו ולא לפי שמו: ל-Alpha של תרגיל חדש אין קשר לקריאה שנשארה מהתרגיל הקודם.
+	 */
+	private static final Set<Patient> IN_FLIGHT = ConcurrentHashMap.newKeySet();
 
 	/**
 	 * treatmentText: מודולי התרחיש לקריאות הטיפול (אולי בלי שורות DEBRIEF);
@@ -231,7 +234,7 @@ public class AiTreatmentService {
 		if (treatment == null || treatment.isBlank()) {
 			return; // טיפול ריק לא נשלח
 		}
-		if (!IN_FLIGHT.add(patient.getId())) {
+		if (!IN_FLIGHT.add(patient)) {
 			onDurationKnown.accept(2.0);
 			// הודעה זו מוצגת בפאנל ה-AI ב-HUD (Lemur, פונט בלי גליפים בעברית) - חייבת אנגלית
 			callback.onResult(AiTreatmentOutcome.notEvaluated(AiError.BUSY,
@@ -240,7 +243,7 @@ public class AiTreatmentService {
 		}
 		AiCallback done = outcome -> {
 			patient.recordTreatment(treatment, outcome); // לפני השחרור, כדי שהקריאה הבאה תראה אותו
-			IN_FLIGHT.remove(patient.getId());
+			IN_FLIGHT.remove(patient);
 			callback.onResult(outcome);
 		};
 		runTreatment(patient, treatment, inventory, onDurationKnown, done);

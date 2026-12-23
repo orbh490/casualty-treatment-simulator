@@ -29,6 +29,19 @@ public final class GuiPointer implements RawInputListener {
 			return false;
 		}
 
+		/** הכפתור השמאלי נלחץ (לפני השחרור), לגרירה. */
+		default void pressed(float x, float y) {
+		}
+
+		/** גלגלת: חיובי כלפי מעלה, 1 לכל צעד. */
+		default void scrolled(float x, float y, float notches) {
+		}
+
+		/** true אם המקש שייך למסך הזה ולא יגיע למיפויים של המנוע (למשל Esc ליציאה). נבדק לפני key. */
+		default boolean consumes(int keyCode) {
+			return false;
+		}
+
 		/** מקש נלחץ (קוד של KeyInput). */
 		default void key(int keyCode) {
 		}
@@ -54,18 +67,32 @@ public final class GuiPointer implements RawInputListener {
 
 	public void remove(Target t) {
 		targets.remove(t);
+		// בלי מסכים פעילים לא נשארים רשומים: כל חזרה לתפריט יוצרת תפריט חדש עם מאזין משלו
+		if (targets.isEmpty() && registered) {
+			input.removeRawInputListener(this);
+			registered = false;
+		}
 	}
 
 	@Override
 	public void onMouseMotionEvent(MouseMotionEvent e) {
 		for (Target t : new ArrayList<>(targets)) {
 			t.moved(e.getX(), e.getY());
+			if (e.getDeltaWheel() != 0) {
+				t.scrolled(e.getX(), e.getY(), e.getDeltaWheel() / 120f);
+			}
 		}
 	}
 
 	@Override
 	public void onMouseButtonEvent(MouseButtonEvent e) {
-		if (e.getButtonIndex() != MouseInput.BUTTON_LEFT || e.isPressed()) {
+		if (e.getButtonIndex() != MouseInput.BUTTON_LEFT) {
+			return;
+		}
+		if (e.isPressed()) {
+			for (Target t : new ArrayList<>(targets)) {
+				t.pressed(e.getX(), e.getY());
+			}
 			return;
 		}
 		for (Target t : new ArrayList<>(targets)) {
@@ -82,6 +109,9 @@ public final class GuiPointer implements RawInputListener {
 			return;
 		}
 		for (Target t : new ArrayList<>(targets)) {
+			if (t.consumes(e.getKeyCode())) {
+				e.setConsumed();
+			}
 			t.key(e.getKeyCode());
 		}
 	}

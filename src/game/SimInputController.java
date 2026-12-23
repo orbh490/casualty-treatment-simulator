@@ -45,11 +45,25 @@ public class SimInputController implements ActionListener {
 
 		inputManager.addMapping("EndSim", new KeyTrigger(KeyInput.KEY_F));
 		inputManager.addListener(this, "EndSim");
+
+		inputManager.addMapping("Pause", new KeyTrigger(KeyInput.KEY_ESCAPE));
+		inputManager.addListener(this, "Pause");
 	}
 
 	@Override
 	public void onAction(String name, boolean isPressed, float tpf) {
 		if (!isPressed) {
+			return;
+		}
+
+		if (sim.isPaused()) {
+			return; // תפריט ההשהיה פתוח; הוא מטפל בקלט (כולל Esc) בעצמו
+		}
+
+		if (name.equals("Pause")) {
+			if (!dialogOpen) {
+				sim.openPauseMenu();
+			}
 			return;
 		}
 
