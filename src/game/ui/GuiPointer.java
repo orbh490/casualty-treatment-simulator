@@ -67,6 +67,11 @@ public final class GuiPointer implements RawInputListener {
 
 	public void remove(Target t) {
 		targets.remove(t);
+		// בלי מסכים פעילים לא נשארים רשומים: כל חזרה לתפריט יוצרת תפריט חדש עם מאזין משלו
+		if (targets.isEmpty() && registered) {
+			input.removeRawInputListener(this);
+			registered = false;
+		}
 	}
 
 	@Override
