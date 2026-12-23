@@ -43,7 +43,7 @@ public class MainMenuScreen implements GuiPointer.Target {
 	private static final int MARGIN = 24;
 	private static final int PANEL_W = 440;
 	private static final int PAD = 30;
-	private static final int KEYS_W = 300, KEYS_H = 196;
+	private static final int KEYS_W = 300, KEYS_H = 224;
 	private static final int LEARN_H = 190;
 
 	private enum Scenario {
@@ -505,7 +505,8 @@ public class MainMenuScreen implements GuiPointer.Target {
 			Paint.text(g, I18n.t("menu.keys"), Theme.font(13f), Theme.TEXT_2, l, r, 30, -1);
 			String[][] rows = { { "W", "A", "S", "D", I18n.t("menu.key.move") },
 					{ I18n.t("menu.key.lmb"), I18n.t("menu.key.vitals") }, { I18n.t("menu.key.rmb"), I18n.t("menu.key.treat") },
-					{ "I", I18n.t("menu.key.kit") }, { "F", I18n.t("menu.key.end") } };
+					{ "I", I18n.t("menu.key.kit") }, { "F", I18n.t("menu.key.end") },
+					{ "Esc", I18n.t("menu.key.pause") } };
 			boolean rtl = I18n.rtl();
 			float y = 50;
 			Font capF = Theme.font(11f);

@@ -53,7 +53,7 @@ The whole interface is available in **Hebrew or English**, chosen by the user in
 | Right-click a casualty | Open the treatment and triage report dialog |
 | I | Open the medic's kit |
 | F | End the exercise and get the debrief |
-| Esc | Close the open window |
+| Esc | Pause menu during an exercise: continue, end and debrief, back to the main menu, exit. Also closes an open window |
 
 ## Interface design
 
@@ -83,6 +83,7 @@ src/
       GuiPointer        Mouse and keyboard input for in-game UI
       Hotspots          Clickable areas, rebuilt at paint time
       DeployScreen      The loading screen between the menu and the arena
+      PauseMenu         The Esc menu during an exercise
       LearnScreen       Study screens: the treatment scheme and common trauma injuries
   i18n/      Hebrew and English text
     I18n, Strings, Lang, Settings (remembers the chosen language)

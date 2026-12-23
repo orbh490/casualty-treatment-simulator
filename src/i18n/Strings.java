@@ -117,6 +117,20 @@ final class Strings {
 		s("learn.empty.how", "העתיקו את קובצי הלימוד לתיקיית הפרוטוקולים, ופתחו את המסך שוב.",
 				"Copy the learning files into the protocols folder, then open this screen again.");
 
+		// ---------------------------------------------------------------- תפריט השהיה (Esc בזירה)
+		s("pause.title", "התרגיל מושהה", "Exercise paused");
+		s("pause.text", "השעון עומד, ומצב הפצועים לא משתנה.", "The clock is stopped and casualties do not change.");
+		s("pause.resume", "המשך תרגיל", "Continue exercise");
+		s("pause.end", "סיום ותחקיר", "End and debrief");
+		s("pause.menu", "חזרה לתפריט הראשי", "Back to main menu");
+		s("pause.quit", "יציאה מהמשחק", "Exit game");
+		s("pause.menu.confirm", "לחזור לתפריט הראשי?", "Back to the main menu?");
+		s("pause.quit.confirm", "לצאת מהמשחק?", "Exit the game?");
+		s("pause.lost", "התרגיל יימחק, ולא יהיה עליו תחקיר.", "This exercise will be lost, with no debrief.");
+		s("pause.cancel", "ביטול", "Cancel");
+		s("menu.key.pause", "השהיה ותפריט", "Pause and menu");
+		s("hud.pause", "תפריט", "Menu");
+
 		// ---------------------------------------------------------------- טעינה לזירה
 		s("deploy.arena", "זירת {0}", "{0} arena");
 		s("deploy.title.mci", "אר״ן: {0}", "Mass casualty: {0}");
