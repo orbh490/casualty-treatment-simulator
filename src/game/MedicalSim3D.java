@@ -606,12 +606,7 @@ public class MedicalSim3D extends SimpleApplication {
 			}
 
 			@Override
-			public void onError(String message) {
-				window.showError(message, simData, () -> runDebrief(window, simData, events, modules));
-			}
-
-			@Override
-			public void onError(network.AiError error, String message) {
+			public void onError(network.AiError error) {
 				window.showError(error, simData, () -> runDebrief(window, simData, events, modules));
 			}
 		});

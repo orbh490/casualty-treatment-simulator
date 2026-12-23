@@ -5,9 +5,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.Scanner;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -18,6 +16,9 @@ import com.google.gson.JsonParser;
 /**
  * אחראית בלעדית על שיחת HTTP+JSON מול Gemini API - בניית הבקשה, שליחה,
  * ופענוח הטקסט הגולמי מהתשובה. אין כאן שום ידע על תוכן הפרומפט.
+ *
+ * המפתח נשלח רק בכותרת x-goog-api-key ולא בכתובת, כי כתובות נכנסות להודעות שגיאה,
+ * ליומנים ולשרתי ביניים. הודעות החריגה מכילות רק קוד וסטטוס, לא את גוף התשובה.
  */
 public class GeminiClient {
 
@@ -25,7 +26,13 @@ public class GeminiClient {
 	// כמו יצירת JSON קצר - וגם מכסת ה-free tier נספרת בנפרד לכל מודל, אז זו
 	// מכסה טרייה משלו, לא קשורה למה שכבר נוצל מול gemini-3.6-flash
 	private static final String MODEL_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite";
-	private static final String API_URL_TEMPLATE = MODEL_URL + ":generateContent?key=%s";
+	private static final String GENERATE_URL = MODEL_URL + ":generateContent";
+
+	private static final int CHECK_TIMEOUT_MS = 8_000, CONNECT_TIMEOUT_MS = 15_000, READ_TIMEOUT_MS = 45_000;
+	/** תקרה לגודל תשובה. תשובה אמיתית היא כמה קילובייטים; זה רק מונע מילוי זיכרון. */
+	private static final int MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+	private static final Pattern RETRY_DELAY = Pattern.compile("\"retryDelay\"\\s*:\\s*\"([0-9.]+)s\"");
+	private static final Pattern ERROR_STATUS = Pattern.compile("\"status\"\\s*:\\s*\"([A-Z_]{1,40})\"");
 
 	/** המתנה מקסימלית לפני הניסיון החוזר היחיד אחרי 429; מעבר לזה עדיף להודיע לשחקן. */
 	private static final long MAX_RETRY_WAIT_MS = 20_000;
@@ -49,10 +56,18 @@ public class GeminiClient {
 	private final String apiKey;
 
 	public GeminiClient() {
-		this.apiKey = System.getenv("GEMINI_API_KEY");
-		if (apiKey == null || apiKey.isBlank()) {
+		this(System.getenv("GEMINI_API_KEY"));
+	}
+
+	GeminiClient(String key) {
+		if (key == null || key.isBlank()) {
 			throw new IllegalStateException(
 					"GEMINI_API_KEY environment variable is not set. הגדר אותו ב-Run Configuration > Environment ב-Eclipse.");
+		}
+		apiKey = key.strip();
+		// נבדק כאן, כי HttpURLConnection מדפיס בחריגה שלו את כל ערך הכותרת - כלומר את המפתח
+		if (!apiKey.chars().allMatch(c -> c > 32 && c < 127)) {
+			throw new IllegalStateException("GEMINI_API_KEY contains characters that are not allowed in a key.");
 		}
 	}
 
@@ -61,9 +76,7 @@ public class GeminiClient {
 	 * זורק IOException עם הסבר קצר אם המפתח לא תקין או שאין רשת.
 	 */
 	public void checkModel() throws IOException {
-		HttpURLConnection conn = (HttpURLConnection) URI.create(MODEL_URL + "?key=" + apiKey).toURL().openConnection();
-		conn.setConnectTimeout(8_000);
-		conn.setReadTimeout(8_000);
+		HttpURLConnection conn = open(MODEL_URL, CHECK_TIMEOUT_MS, CHECK_TIMEOUT_MS);
 		int code;
 		try {
 			code = conn.getResponseCode();
@@ -79,11 +92,6 @@ public class GeminiClient {
 		if (code < 200 || code > 299) {
 			throw new AiException(AiError.OTHER, "Gemini answered " + code);
 		}
-	}
-
-	/** פרומפט חופשי בלי הגדרות, כמו קודם. */
-	public String sendPrompt(String kind, String prompt) throws IOException {
-		return generate(new Request(kind, null, prompt, null, 0, -1));
 	}
 
 	public String generate(Request req) throws IOException {
@@ -105,7 +113,7 @@ public class GeminiClient {
 			AiError kind = res.code >= 500 ? AiError.BUSY
 					: res.code == 401 || res.code == 403 || res.body.contains("API_KEY_INVALID") ? AiError.NO_KEY
 							: AiError.OTHER;
-			throw new AiException(kind, "שגיאה מהשרת (" + res.code + "): " + res.body);
+			throw new AiException(kind, "שגיאה מהשרת (" + res.code + errorStatus(res.body) + ")");
 		}
 
 		JsonObject json = JsonParser.parseString(res.body).getAsJsonObject();
@@ -217,15 +225,10 @@ public class GeminiClient {
 	}
 
 	private HttpResult post(String body) throws IOException {
-		URL url = URI.create(String.format(API_URL_TEMPLATE, apiKey)).toURL();
-		HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+		HttpURLConnection conn = open(GENERATE_URL, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS);
 		conn.setRequestMethod("POST");
 		conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
 		conn.setDoOutput(true);
-		// בלי timeout מפורש, קריאה תקועה (רשת/שרת) יכולה "להיתלות" ללא הגבלה ובלי
-		// שום הודעת שגיאה למשתמש
-		conn.setConnectTimeout(15_000);
-		conn.setReadTimeout(45_000);
 
 		try (OutputStream os = conn.getOutputStream()) {
 			os.write(body.getBytes(StandardCharsets.UTF_8));
@@ -236,14 +239,40 @@ public class GeminiClient {
 		if (stream == null) {
 			return new HttpResult(code, "");
 		}
-		try (Scanner scanner = new Scanner(stream, StandardCharsets.UTF_8)) {
-			return new HttpResult(code, scanner.useDelimiter("\\A").hasNext() ? scanner.next() : "");
+		try (stream) {
+			return new HttpResult(code, readLimited(stream, MAX_RESPONSE_BYTES));
 		}
+	}
+
+	/** חיבור עם המפתח בכותרת, בלי הפניות (שהיו מעבירות את המפתח לשרת אחר) ועם timeout. */
+	private HttpURLConnection open(String url, int connectTimeoutMs, int readTimeoutMs) throws IOException {
+		HttpURLConnection conn = (HttpURLConnection) URI.create(url).toURL().openConnection();
+		conn.setInstanceFollowRedirects(false);
+		conn.setRequestProperty("x-goog-api-key", apiKey);
+		// בלי timeout מפורש, קריאה תקועה (רשת/שרת) יכולה "להיתלות" ללא הגבלה ובלי
+		// שום הודעת שגיאה למשתמש
+		conn.setConnectTimeout(connectTimeoutMs);
+		conn.setReadTimeout(readTimeoutMs);
+		return conn;
+	}
+
+	static String readLimited(InputStream in, int maxBytes) throws IOException {
+		byte[] data = in.readNBytes(maxBytes + 1);
+		if (data.length > maxBytes) {
+			throw new IOException("response larger than " + maxBytes + " bytes");
+		}
+		return new String(data, StandardCharsets.UTF_8);
+	}
+
+	/** שם הסטטוס של Google (למשל INVALID_ARGUMENT) להודעת השגיאה, בלי שאר גוף התשובה. */
+	static String errorStatus(String body) {
+		Matcher m = ERROR_STATUS.matcher(body);
+		return m.find() ? " " + m.group(1) : "";
 	}
 
 	/** השרת מציין ב-RetryInfo כמה לחכות (למשל "retryDelay": "17s"); בלי זה מחכים 5 שניות. */
 	static long retryDelayMs(String errorBody) {
-		Matcher m = Pattern.compile("\"retryDelay\"\\s*:\\s*\"([0-9.]+)s\"").matcher(errorBody == null ? "" : errorBody);
+		Matcher m = RETRY_DELAY.matcher(errorBody == null ? "" : errorBody);
 		return m.find() ? (long) Math.ceil(Double.parseDouble(m.group(1)) * 1000) : 5_000;
 	}
 }

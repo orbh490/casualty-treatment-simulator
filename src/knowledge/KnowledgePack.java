@@ -13,6 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -28,6 +29,8 @@ public final class KnowledgePack {
 
 	public static final Path DEFAULT_DIR = Path.of("Protocols", "knowledge");
 	private static final int DEFAULT_BUDGET = 3000;
+	/** שם מודול הוא שם קובץ פשוט. בלי זה "../x" ב-manifest היה שולח ל-AI קובץ מחוץ לתיקייה. */
+	private static final Pattern MODULE_NAME = Pattern.compile("[\\w-]+");
 
 	/** טקסט התרחיש שנשלח ל-Gemini, ומה שכדאי לדעת עליו. */
 	public record Scenario(String text, int estimatedTokens, List<String> modules, List<String> unmappedInjuries,
@@ -90,6 +93,10 @@ public final class KnowledgePack {
 		injuries.values().forEach(needed::addAll);
 		Map<String, String> modules = new LinkedHashMap<>();
 		for (String name : needed) {
+			if (!MODULE_NAME.matcher(name).matches()) {
+				problems.add("invalid module name: " + name);
+				continue;
+			}
 			Path file = dir.resolve(name + ".txt");
 			if (!Files.isRegularFile(file)) {
 				problems.add("missing module: " + name + ".txt");

@@ -35,12 +35,12 @@ class AiLanguageTest {
 
 	@Test
 	void debriefHeadingsArePerLanguageAndInThePrompt() {
-		assertEquals(4, AiTreatmentService.debriefHeadings(Lang.HE).size());
-		assertEquals("What went well", AiTreatmentService.debriefHeadings(Lang.EN).get(0));
+		assertEquals(4, Prompts.debriefHeadings(Lang.HE).size());
+		assertEquals("What went well", Prompts.debriefHeadings(Lang.EN).get(0));
 		for (Lang lang : Lang.values()) {
 			String sys = AiTreatmentService.debriefSystemWithKnowledge(lang);
-			AiTreatmentService.debriefHeadings(lang).forEach(h -> assertTrue(sys.contains(h + "\n"), h));
-			assertTrue(sys.contains(AiTreatmentService.debriefNoneFound(lang)));
+			Prompts.debriefHeadings(lang).forEach(h -> assertTrue(sys.contains(h + "\n"), h));
+			assertTrue(sys.contains(Prompts.debriefNoneFound(lang)));
 		}
 	}
 }

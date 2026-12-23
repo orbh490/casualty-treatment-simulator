@@ -32,7 +32,7 @@ import javax.swing.Timer;
 import game.LogEvent;
 import i18n.I18n;
 import network.AiError;
-import network.AiTreatmentService;
+import network.Prompts;
 import ui.Theme.Weight;
 import ui.kit.Paint;
 import ui.kit.RoundedPanel;
@@ -66,11 +66,6 @@ public class DebriefWindow extends JFrame {
 	private final ThemeButton copy;
 	private String copyText = "";
 	private Runnable retryAction;
-
-	/** בלי פרטי תרחיש (תאימות לחיווט הישן). */
-	public DebriefWindow() {
-		this(null, null);
-	}
 
 	public DebriefWindow(DebriefInfo info, Runnable onNewExercise) {
 		this.info = info;
@@ -269,19 +264,10 @@ public class DebriefWindow extends JFrame {
 
 	/** כשל לפי סוג (B6): הודעה מתורגמת, ניסיון חוזר, וציר זמן קריא של התרגיל. */
 	public void showError(AiError error, String rawLog, Runnable retry) {
-		showErrorText(I18n.t("debrief.err", I18n.aiError(error)), rawLog, retry);
-	}
-
-	/** כשל עם הודעה חופשית (תאימות). */
-	public void showError(String message, String rawLog, Runnable retry) {
-		showErrorText(message, rawLog, retry);
-	}
-
-	private void showErrorText(String message, String rawLog, Runnable retry) {
 		SwingUtilities.invokeLater(() -> {
 			loading.setBeating(false);
 			retryAction = retry;
-			errorText.setText(message);
+			errorText.setText(I18n.t("debrief.err", I18n.aiError(error)));
 			timeline.setBlocks(buildTimeline());
 			copyText = rawLog == null ? "" : rawLog;
 			copy.setEnabled(!copyText.isEmpty());
@@ -297,8 +283,8 @@ public class DebriefWindow extends JFrame {
 
 	/** מפרק את התחקיר לפרקים לפי הכותרות הקבועות (B2), נקודות ופסקאות. */
 	private List<Block> parseReport(String text) {
-		List<String> heads = AiTreatmentService.debriefHeadings(I18n.lang());
-		String none = norm(AiTreatmentService.debriefNoneFound(I18n.lang()));
+		List<String> heads = Prompts.debriefHeadings(I18n.lang());
+		String none = norm(Prompts.debriefNoneFound(I18n.lang()));
 		List<Block> out = new ArrayList<>();
 		int section = -1;
 		for (String raw : text.split("\n")) {
