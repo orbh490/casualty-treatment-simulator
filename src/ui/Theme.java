@@ -5,6 +5,7 @@ import java.awt.Font;
 import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -60,8 +61,6 @@ public final class Theme {
 	public static final int RADIUS_WINDOW = 22;
 	public static final int RADIUS_CARD = 14;
 	public static final int RADIUS_BUTTON = 11;
-	/** גלולה: רדיוס של חצי גובה הרכיב. */
-	public static final int RADIUS_PILL = Integer.MAX_VALUE;
 
 	// ---------------------------------------------------------------- גופן
 	public static final String FONT_DIR = "fonts";
@@ -73,25 +72,20 @@ public final class Theme {
 	}
 
 	private static Map<Weight, Font> baseFonts;
+	/** deriveFont יוצר אובייקט חדש בכל קריאה, והציור מבקש את אותם גדלים שוב ושוב. */
+	private static final Map<Weight, Map<Float, Font>> SIZED = new EnumMap<>(Weight.class);
 
 	/** גופן בגודל ובמשקל המבוקשים. בטוח לקריאה מכל thread. */
 	public static synchronized Font font(Weight weight, float size) {
 		if (baseFonts == null) {
 			baseFonts = loadFonts();
 		}
-		return baseFonts.get(weight).deriveFont(size);
+		return SIZED.computeIfAbsent(weight, w -> new HashMap<>()).computeIfAbsent(size,
+				s -> baseFonts.get(weight).deriveFont(s));
 	}
 
 	public static Font font(float size) {
 		return font(Weight.REGULAR, size);
-	}
-
-	/** האם הגופן של הפרויקט נטען (ולא גופן גיבוי). */
-	public static synchronized boolean bundledFontLoaded() {
-		if (baseFonts == null) {
-			baseFonts = loadFonts();
-		}
-		return baseFonts.get(Weight.REGULAR).getFamily().startsWith("IBM Plex");
 	}
 
 	private static Map<Weight, Font> loadFonts() {

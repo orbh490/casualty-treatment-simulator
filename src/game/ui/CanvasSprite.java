@@ -30,7 +30,6 @@ public abstract class CanvasSprite {
 	private final ByteBuffer pixels;
 	private final Image image;
 	private final Picture picture;
-	private float alpha = 1f;
 
 	protected CanvasSprite(AssetManager assetManager, String name, int width, int height) {
 		this.width = width;
@@ -75,11 +74,6 @@ public abstract class CanvasSprite {
 		return picture.getLocalTranslation().y;
 	}
 
-	/** ה-Spatial עצמו (למשל כדי לחבר אליו מאזין עכבר של Lemur). */
-	public com.jme3.scene.Spatial spatial() {
-		return picture;
-	}
-
 	public void attachTo(Node gui) {
 		if (picture.getParent() != gui) {
 			gui.attachChild(picture);
@@ -96,12 +90,7 @@ public abstract class CanvasSprite {
 
 	/** שקיפות כללית (0..1), למעברים. לא דורש ציור מחדש. */
 	public void setAlpha(float a) {
-		alpha = a;
 		picture.getMaterial().setColor("Color", new ColorRGBA(1, 1, 1, a));
-	}
-
-	public float alpha() {
-		return alpha;
 	}
 
 	/** האם נקודת עכבר (קואורדינטות GUI) נמצאת על הרכיב. */

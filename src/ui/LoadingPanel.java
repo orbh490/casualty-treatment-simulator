@@ -26,8 +26,6 @@ import javax.swing.Timer;
  */
 public class LoadingPanel extends JComponent {
 
-	public static final Color OLIVE = new Color(58, 72, 43);
-	public static final Color SAND = new Color(240, 237, 227);
 	private static final Color TRACE = Theme.MONITOR;
 	private static final Color MONITOR_BG = new Color(8, 11, 8, 200);
 	private static final Color GRID = new Color(95, 197, 135, 18);

@@ -10,7 +10,6 @@ import com.jme3.asset.AssetManager;
 import com.jme3.bounding.BoundingBox;
 import com.jme3.collision.CollisionResults;
 import com.jme3.material.Material;
-import com.jme3.material.RenderState;
 import com.jme3.math.ColorRGBA;
 import com.jme3.math.FastMath;
 import com.jme3.math.Ray;
@@ -116,7 +115,6 @@ public class PatientRegistry {
 			String injuryDescription) {
 		Spatial patientModel = patientTemplate().deepClone(); // לכל פצוע שלד ואנימציה משלו
 		patientModel.setName(id);
-		patientModel.setUserData("PatientID", id);
 		patientModel.setLocalTranslation(x, GROUND_SINK, z);
 		// הפציעה נראית על הגוף, ולכל פצוע גוון עור, מבנה גוף ותנוחה משלו
 		Vector3f woundOnBody = appearance.apply(patientModel, injuryDescription, bleeding, random);
@@ -323,16 +321,5 @@ public class PatientRegistry {
 		if (pickMaterial == null)
 			pickMaterial = new Material(assetManager, "Common/MatDefs/Misc/Unshaded.j3md");
 		return pickMaterial;
-	}
-
-	/** מטפס במעלה עץ ה-Spatial שנפגע ע"י ray-cast עד ל-userdata PatientID */
-	public String resolvePatientId(Spatial hitSpatial) {
-		while (hitSpatial != null) {
-			if (hitSpatial.getUserData("PatientID") != null) {
-				return hitSpatial.getUserData("PatientID");
-			}
-			hitSpatial = hitSpatial.getParent();
-		}
-		return null;
 	}
 }

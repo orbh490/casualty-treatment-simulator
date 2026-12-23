@@ -1,10 +1,7 @@
 package game;
 
 import com.jme3.app.SimpleApplication;
-import com.jme3.font.BitmapFont;
 import com.jme3.system.AppSettings;
-import com.simsilica.lemur.GuiGlobals;
-import com.simsilica.lemur.style.BaseStyles;
 
 import model.MedicalInventory;
 import model.Patient;
@@ -35,7 +32,6 @@ public class MedicalSim3D extends SimpleApplication {
 	private SceneEnvironment sceneEnvironment;
 	private MainMenuScreen mainMenuScreen;
 	private SimHud hud;
-	private BitmapFont guiFont;
 	private MedicalInventory inventory = new MedicalInventory();
 	private SimulationLog simulationLog = new SimulationLog();
 	private SimInputController inputController;
@@ -112,19 +108,13 @@ public class MedicalSim3D extends SimpleApplication {
 				inputManager);
 		sceneEnvironment.init();
 
-		GuiGlobals.initialize(this);
-		BaseStyles.loadGlassStyle();
-		GuiGlobals.getInstance().getStyles().setDefaultStyle(BaseStyles.GLASS);
-
 		setDisplayFps(false);
 		setDisplayStatView(false);
-
-		// פונט אחד (תומך עברית) לכל טקסט Lemur - גם התפריט וגם ה-HUD
-		guiFont = assetManager.loadFont("Interface/Fonts/Default.fnt");
 
 		// מציגים מסך בחירת תרחיש לפני שהסימולציה בפועל מתחילה - העכבר נשאר חופשי
 		// ללחיצה על כפתורים, ותנועת המצלמה כבויה כדי שלא תסתובב בזמן לחיצה
 		flyCam.setEnabled(false);
+		inputManager.setCursorVisible(true);
 		showMainMenu();
 	}
 
@@ -160,12 +150,12 @@ public class MedicalSim3D extends SimpleApplication {
 		step(DeployStage.KNOWLEDGE, this::applyKnowledgeForScenario);
 		step(DeployStage.ATMOSPHERE, sceneEnvironment::applyAtmosphere);
 		step(DeployStage.HUD, () -> {
-			hud = new SimHud(assetManager, guiNode, guiFont, settings.getWidth(), settings.getHeight());
+			hud = new SimHud(assetManager, guiNode, settings.getWidth(), settings.getHeight());
 			hud.init();
 		});
 		// הקלט נבנה כאן אבל נרשם רק ב-beginExercise, כשמסך הטעינה נעלם
 		step(DeployStage.CONTROLS,
-				() -> inputController = new SimInputController(inputManager, cam, rootNode, patientRegistry, this));
+				() -> inputController = new SimInputController(inputManager, cam, patientRegistry, this));
 		// הפריים הנוכחי רק מציג את מסך הטעינה עם השלב הראשון; הבנייה מתחילה בפריים הבא.
 		// כל שלב מכריז על השלב שאחריו בסופו, כך שהפריים שמצויר ביניהם כבר מראה אותו.
 		onDeployProgress.accept(DeployStage.ARENA);
@@ -183,9 +173,6 @@ public class MedicalSim3D extends SimpleApplication {
 		timeTimer = 0;
 		hud.updateTimer(0);
 		flyCam.setEnabled(true);
-		// ה-HUD כאן הוא תצוגה בלבד (בלי כפתורים לחיצים) - מכבים את ניהול העכבר של
-		// Lemur כדי שהוא לא ידרוס בכל frame את נעילת הסמן למבט FPS
-		GuiGlobals.getInstance().setCursorEventsEnabled(false);
 		inputManager.setCursorVisible(false);
 		inputController.registerMappings();
 	}
@@ -334,10 +321,6 @@ public class MedicalSim3D extends SimpleApplication {
 	/** עוצר/ממשיך את שעון התרגיל (והידרדרות הפצועים, שנגזרת ממנו). נקרא על התהליך של המנוע. */
 	void setClockPaused(boolean paused) {
 		clockPaused = paused;
-	}
-
-	boolean isClockPaused() {
-		return clockPaused;
 	}
 
 	boolean isPaused() {
@@ -573,7 +556,6 @@ public class MedicalSim3D extends SimpleApplication {
 		cam.setLocation(new com.jme3.math.Vector3f(0, 2f, 0));
 		cam.lookAt(new com.jme3.math.Vector3f(0, 0, 6f), com.jme3.math.Vector3f.UNIT_Y);
 		flyCam.setEnabled(false);
-		GuiGlobals.getInstance().setCursorEventsEnabled(true);
 		inputManager.setCursorVisible(true);
 
 		showMainMenu();

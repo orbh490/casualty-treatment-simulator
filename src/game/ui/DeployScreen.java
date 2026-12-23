@@ -137,7 +137,7 @@ public class DeployScreen implements GuiPointer.Target {
 		hasPhoto = false;
 		photoPic.removeFromParent();
 		try {
-			BufferedImage img = ImageIO.read(new File("Models", MainMenuScreen.backgroundPath(arena)));
+			BufferedImage img = ImageIO.read(new File("Models", MainMenuScreen.backgroundFor(arena)));
 			if (img != null) {
 				photoPic.setTexture(assetManager, new Texture2D(new AWTLoader().load(img, true)), false);
 				float cover = Math.max(w / (float) img.getWidth(), h / (float) img.getHeight());

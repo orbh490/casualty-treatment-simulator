@@ -8,7 +8,6 @@ import java.util.HashMap;
 import java.util.Map;
 
 import com.jme3.asset.AssetManager;
-import com.jme3.font.BitmapFont;
 import com.jme3.scene.Node;
 
 import game.ui.CanvasSprite;
@@ -47,7 +46,6 @@ public class SimHud {
 	private int seconds;
 	private int onScene = -1, evacuated, dead;
 	private Patient shown;
-	private String rawPatientText, rawAiText;
 	private Patient aim;
 	private final Map<String, int[]> lastVitals = new HashMap<>();
 	private final Map<String, int[]> trends = new HashMap<>();
@@ -64,7 +62,7 @@ public class SimHud {
 	private float animSinceRedraw;
 	private static final float ANIM_FRAME = 1f / 30f;
 
-	public SimHud(AssetManager assetManager, Node guiNode, BitmapFont guiFont, int screenWidth, int screenHeight) {
+	public SimHud(AssetManager assetManager, Node guiNode, int screenWidth, int screenHeight) {
 		this.assetManager = assetManager;
 		this.guiNode = guiNode;
 		this.screenWidth = screenWidth;
@@ -99,13 +97,11 @@ public class SimHud {
 		hints.setPosition(rtl ? MARGIN : screenWidth - MARGIN - hints.width(), MARGIN, 5f);
 	}
 
-	// ---------------------------------------------------------------- API חדש
+	// ---------------------------------------------------------------- מה שהמנוע מעדכן
 
 	/** כרטיס הפצוע הנצפה. null מסתיר אותו. */
 	public void showPatient(Patient p) {
 		shown = p;
-		rawPatientText = null;
-		rawAiText = null;
 		if (p != null) {
 			trackTrend(p);
 		}
@@ -148,21 +144,6 @@ public class SimHud {
 		result.setAlpha(1f);
 		result.attachTo(root);
 		resultAge = 0f;
-		refreshCard();
-	}
-
-	// ---------------------------------------------------------------- API קיים (תאימות)
-
-	/** מציג טקסט מדדים גולמי (הדרך הישנה). ריק מסתיר את הכרטיס. */
-	public void showPatientText(String text) {
-		shown = null;
-		rawPatientText = text == null || text.isBlank() ? null : text;
-		refreshCard();
-	}
-
-	/** תגובת ה-AI האחרונה (הדרך הישנה) - מוצגת בתחתית הכרטיס. */
-	public void showAiMessage(String text) {
-		rawAiText = text == null || text.isBlank() ? null : text;
 		refreshCard();
 	}
 
@@ -245,7 +226,7 @@ public class SimHud {
 	// ---------------------------------------------------------------- עזר
 
 	private void refreshCard() {
-		if (shown == null && rawPatientText == null) {
+		if (shown == null) {
 			card.detach();
 			return;
 		}
@@ -369,10 +350,6 @@ public class SimHud {
 		protected void paint(Graphics2D g) {
 			int w = width();
 			boolean rtl = I18n.rtl();
-			if (shown == null) {
-				paintRaw(g, w, 20, w - 20);
-				return;
-			}
 			Patient p = shown;
 			// בזמן שהודעת התוצאה של אותו פצוע מוצגת, לא מכפילים אותה בכרטיס
 			String ai = resultAge >= 0 && result.patient == p ? null : p.getAiMessage();
@@ -514,16 +491,6 @@ public class SimHud {
 			d.closePath();
 			g.setColor(c);
 			g.fill(d);
-		}
-
-		/** מצב תאימות: טקסט גולמי כפי שהגיע (לפני המעבר ל-showPatient). */
-		private void paintRaw(Graphics2D g, int w, float l, float r) {
-			String text = rawPatientText + (rawAiText != null ? "\n\n" + rawAiText : "");
-			Font f = Theme.font(13.5f);
-			float h = Math.min(height(), Paint.wrappedHeight(text, f, g.getFontRenderContext(), r - l, 20) + 36);
-			Paint.round(g, 0, 0, w, h, 18, Theme.HUD_PANEL);
-			Paint.roundStroke(g, 0, 0, w, h, 18, Theme.HAIRLINE, 1f);
-			Paint.paragraph(g, text, f, Theme.TEXT_SOFT, l, r, 18, 20);
 		}
 	}
 

@@ -138,8 +138,4 @@ public final class Paint {
 		}
 		return t + "…";
 	}
-
-	public static Font font(Theme.Weight w, float size) {
-		return Theme.font(w, size);
-	}
 }

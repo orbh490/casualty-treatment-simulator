@@ -41,11 +41,6 @@ public class RoundedPanel extends JPanel {
 		repaint();
 	}
 
-	public void setBorderColor(Color c) {
-		this.border = c;
-		repaint();
-	}
-
 	public void setRadius(int r) {
 		this.radius = r;
 		repaint();

@@ -128,11 +128,6 @@ public final class KnowledgePack {
 		return modules.keySet();
 	}
 
-	public int moduleTokens(String module) {
-		String text = modules.get(module);
-		return text == null ? 0 : estimateTokens(text);
-	}
-
 	/** סוגי הפציעה במשחק שאין להם מיפוי ב-manifest. */
 	public List<String> unmapped(Collection<String> gameInjuries) {
 		List<String> out = new ArrayList<>();

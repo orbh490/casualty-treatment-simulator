@@ -95,15 +95,6 @@ public class Arena {
 		this.preset = preset;
 	}
 
-	public Preset getPreset() {
-		return preset;
-	}
-
-	/** צבע האופק - לרקע של מפת הרחפן. */
-	public ColorRGBA horizonColor() {
-		return preset.horizon.clone();
-	}
-
 	public void build() {
 		rootNode.setShadowMode(ShadowMode.CastAndReceive);
 		buildSky();

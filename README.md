@@ -101,19 +101,19 @@ src/
     LearnPack           Loads the study screens' text from Protocols/learn (local only)
   ui/        Swing windows
     Theme               Colors, radii and fonts shared by the whole interface
-    kit/                Rounded panels, buttons, segmented toggle, window shell, text helpers
+    kit/                Rounded panels, buttons, window shell, text helpers
     StartupWindow       Startup screen: loads the knowledge pack and checks the Gemini connection
     LoadingPanel        ECG loading animation shared by the startup screen and the debrief
     TreatmentDialog, InventoryWindow, DebriefWindow
 test/                    JUnit tests: deterioration and triage logic, knowledge pack loading, AI errors, translations
 fonts/                   IBM Plex Sans Hebrew and its license
 Models/                  Rigged glTF models of the casualty and the medic's hands, textures, arena previews
-lib/                     Libraries (jME 3.9, LWJGL 3.4, Lemur, Gson)
+lib/                     Libraries (jME 3.9, LWJGL 3.4, Gson)
 ```
 
 ## Tech stack
 
-Java 25, jMonkeyEngine 3.9 with LWJGL 3 (PBR lighting, GPU skinning, shadow and fog filters), Java2D for the in-game interface, Lemur, Swing for the report windows, Gson, and the Google Gemini API (model gemini-3.5-flash-lite). The 3D characters were rigged and animated in Blender.
+Java 25, jMonkeyEngine 3.9 with LWJGL 3 (PBR lighting, GPU skinning, shadow and fog filters), Java2D for the in-game interface, Swing for the report windows, Gson, and the Google Gemini API (model gemini-3.5-flash-lite). The 3D characters were rigged and animated in Blender.
 
 ## Running
 

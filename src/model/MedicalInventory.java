@@ -60,9 +60,6 @@ public class MedicalInventory {
 		return java.util.Collections.unmodifiableMap(new MedicalInventory().inventory);
 	}
 
-	public boolean hasItem(String itemKey) {
-		return inventory.getOrDefault(itemKey, 0) > 0;
-	}
 
 	public boolean useItem(String itemKey) {
 		int currentCount = inventory.getOrDefault(itemKey, 0);
@@ -75,11 +72,5 @@ public class MedicalInventory {
 
 	public Map<String, Integer> getAllItems() {
 		return inventory;
-	}
-
-	public String getInventoryStatus() {
-		return String.format("מלאי בתיק -> ח.ע: %d | פאקיניג: %d | וונפלון: %d | אקטיק: %d",
-				inventory.getOrDefault("חוסם_עורקים", 0), inventory.getOrDefault("תחבושת_המוסטטית_פאקיניג", 0),
-				inventory.getOrDefault("ונפלון", 0), inventory.getOrDefault("אקטיק", 0));
 	}
 }

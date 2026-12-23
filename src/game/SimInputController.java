@@ -8,8 +8,6 @@ import com.jme3.input.controls.KeyTrigger;
 import com.jme3.input.controls.MouseButtonTrigger;
 import com.jme3.math.Ray;
 import com.jme3.renderer.Camera;
-import com.jme3.scene.Node;
-import com.jme3.scene.Spatial;
 
 import model.Patient;
 import javax.swing.SwingUtilities;
@@ -21,16 +19,14 @@ public class SimInputController implements ActionListener {
 
 	private final InputManager inputManager;
 	private final Camera cam;
-	private final Node rootNode;
 	private final PatientRegistry patientRegistry;
 	private final MedicalSim3D sim;
 	private boolean dialogOpen = false;
 
-	public SimInputController(InputManager inputManager, Camera cam, Node rootNode, PatientRegistry patientRegistry,
+	public SimInputController(InputManager inputManager, Camera cam, PatientRegistry patientRegistry,
 			MedicalSim3D sim) {
 		this.inputManager = inputManager;
 		this.cam = cam;
-		this.rootNode = rootNode;
 		this.patientRegistry = patientRegistry;
 		this.sim = sim;
 	}

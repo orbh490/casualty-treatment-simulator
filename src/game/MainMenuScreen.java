@@ -640,7 +640,8 @@ public class MainMenuScreen implements GuiPointer.Target {
 		cross(g, x + size / 2f, y + size / 2f, size * 0.44f);
 	}
 
-	static String backgroundFor(Arena.Preset p) {
+	/** צילום הזירה: הרקע, התמונה הממוזערת, וגם הרקע של מסך הטעינה. */
+	public static String backgroundFor(Arena.Preset p) {
 		return "MenuBackground/arena_" + p.name().toLowerCase() + ".jpg";
 	}
 
@@ -673,10 +674,5 @@ public class MainMenuScreen implements GuiPointer.Target {
 			fadingIn.detachFrom(guiNode);
 			fadingIn = null;
 		}
-	}
-
-	/** התמונה הממוזערת של זירה, לשימוש במסכים אחרים (מסך הטעינה). */
-	public static String backgroundPath(Arena.Preset p) {
-		return backgroundFor(p);
 	}
 }
