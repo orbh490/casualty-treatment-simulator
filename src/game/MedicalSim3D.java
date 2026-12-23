@@ -95,6 +95,11 @@ public class MedicalSim3D extends SimpleApplication {
 	@Override
 	public void simpleInitApp() {
 		settings.setTitle("סימולטור רפואה דחופה - זירת תלת-ממד");
+		// Esc לא סוגר את המשחק (ברירת המחדל של SimpleApplication). יוצאים בסגירת החלון;
+		// מסך הלמידה וחלונות Swing מטפלים ב-Esc בעצמם.
+		if (inputManager.hasMapping(INPUT_MAPPING_EXIT)) {
+			inputManager.deleteMapping(INPUT_MAPPING_EXIT);
+		}
 
 		// חייב לרוץ ראשון - רושם את locator הנכסים (Models/) שממנו כל מודל/טקסטורה נטענים
 		sceneEnvironment = new SceneEnvironment(assetManager, rootNode, cam, renderManager, viewPort, flyCam,
