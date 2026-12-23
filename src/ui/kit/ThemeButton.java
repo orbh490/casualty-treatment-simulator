@@ -7,7 +7,6 @@ import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
@@ -19,25 +18,24 @@ import javax.swing.JButton;
 import ui.Theme;
 
 /**
- * כפתור בשפה העיצובית: ראשי (אדום), משני (מילוי שקוף) או שקט (טקסט בלבד). מצויר
+ * כפתור בשפה העיצובית: ראשי (אדום) או משני (מילוי שקוף). מצויר
  * כולו ב-Java2D - פינות עגולות, ריחוף, לחיצה וטבעת פוקוס גלויה למקלדת.
  */
 public class ThemeButton extends JButton {
 
 	public enum Kind {
-		PRIMARY, SECONDARY, QUIET
+		PRIMARY, SECONDARY
 	}
 
 	private final Kind kind;
 	private boolean hover, pressed, focusRing;
-	private int radius = Theme.RADIUS_BUTTON;
 	private int padX = 22, height = 42;
 
 	public ThemeButton(String text, Kind kind) {
 		super(text);
 		this.kind = kind;
 		setFont(Theme.font(kind == Kind.PRIMARY ? Theme.Weight.SEMIBOLD : Theme.Weight.REGULAR, 15f));
-		setForeground(kind == Kind.PRIMARY ? Color.WHITE : kind == Kind.QUIET ? Theme.TEXT_2 : Theme.TEXT);
+		setForeground(kind == Kind.PRIMARY ? Color.WHITE : Theme.TEXT);
 		setContentAreaFilled(false);
 		setBorderPainted(false);
 		setFocusPainted(false);
@@ -93,12 +91,6 @@ public class ThemeButton extends JButton {
 		return this;
 	}
 
-	public ThemeButton radius(int r) {
-		this.radius = r;
-		repaint();
-		return this;
-	}
-
 	@Override
 	public Dimension getPreferredSize() {
 		FontMetrics fm = getFontMetrics(getFont());
@@ -107,27 +99,18 @@ public class ThemeButton extends JButton {
 
 	@Override
 	protected void paintComponent(Graphics g0) {
-		Graphics2D g = (Graphics2D) g0.create();
-		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-		g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+		Graphics2D g = Paint.begin(g0);
 		// 3 פיקסלים מכל צד שמורים לטבעת הפוקוס
 		float x = 3, y = 3, w = getWidth() - 6, h = getHeight() - 6;
-		float r = Math.min(radius, h / 2f) * 2f;
+		float r = Math.min(Theme.RADIUS_BUTTON, h / 2f) * 2f;
 		RoundRectangle2D shape = new RoundRectangle2D.Float(x, y, w, h, r, r);
 		Color fill = switch (kind) {
 		case PRIMARY -> isEnabled() ? (hover ? Theme.PRIMARY_HOVER : Theme.PRIMARY) : Theme.FILL;
 		case SECONDARY -> hover ? Theme.FILL_HOVER : Theme.FILL;
-		case QUIET -> hover ? Theme.FILL : null;
 		};
-		if (pressed && isEnabled()) {
-			fill = fill == null ? Theme.FILL_HOVER : fill.darker();
-		}
-		if (fill != null) {
-			g.setColor(fill);
-			g.fill(shape);
-		}
-		if (kind == Kind.SECONDARY || (kind == Kind.PRIMARY && !isEnabled())) {
+		g.setColor(pressed && isEnabled() ? fill.darker() : fill);
+		g.fill(shape);
+		if (kind == Kind.SECONDARY || !isEnabled()) {
 			g.setColor(Theme.OUTLINE);
 			g.setStroke(new BasicStroke(1f));
 			g.draw(new RoundRectangle2D.Float(x + 0.5f, y + 0.5f, w - 1, h - 1, r, r));

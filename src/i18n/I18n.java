@@ -2,6 +2,9 @@ package i18n;
 
 import java.util.Map;
 
+import model.Consciousness;
+import network.AiError;
+
 /**
  * כל הטקסט שמוצג למשתמש, בשפה שנבחרה. t("key") מחזיר את הטקסט; {0}, {1}... מוחלפים
  * בארגומנטים. מפתח חסר מוחזר כמו שהוא (ומודפס לקונסול), כדי שיהיה קל לזהות אותו.
@@ -75,7 +78,7 @@ public final class I18n {
 		return t("triage." + Math.max(1, Math.min(4, priority)));
 	}
 
-	public static String consciousness(model.Consciousness c) {
+	public static String consciousness(Consciousness c) {
 		if (c == null) {
 			return "";
 		}
@@ -87,7 +90,7 @@ public final class I18n {
 	}
 
 	/** הודעת שגיאה של ה-AI בשפה הנוכחית. */
-	public static String aiError(network.AiError e) {
+	public static String aiError(AiError e) {
 		return t("aierr." + (e == null ? "OTHER" : e.name()));
 	}
 

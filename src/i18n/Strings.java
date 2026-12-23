@@ -200,7 +200,6 @@ final class Strings {
 		s("kit.all", "הכול", "All");
 		s("kit.out", "אזל", "Out");
 		s("kit.justUsed", "נוצל עכשיו", "Just used");
-		s("kit.of", "{0} מתוך {1}", "{0} of {1}");
 		s("kit.lowCount", "עומדים להיגמר: {0}", "Running low: {0}");
 		s("kit.outCount", "אזלו: {0}", "Out: {0}");
 		s("kit.cat.0", "חבישה", "Dressings");
@@ -231,13 +230,10 @@ final class Strings {
 		s("debrief.ev.triage", "סווג {0}", "Triaged {0}");
 		s("debrief.ev.death", "אין סימני חיים", "No vital signs");
 		s("debrief.ev.notJudged", "הטיפול לא נבדק", "Treatment not checked");
-		s("debrief.casualties", "פצועים", "Casualties");
-		s("debrief.report", "התחקיר", "Debrief");
-		s("debrief.writing", "כותב תחקיר", "Writing the debrief");
 		s("debrief.scenario", "{0}, זירת {1}", "{0}, {1} arena");
 		s("debrief.noLog", "אין אירועים ביומן.", "No events in the log.");
 
-		// ---------------------------------------------------------------- שגיאות AI (B6)
+		// ---------------------------------------------------------------- שגיאות AI
 		s("aierr.NO_KEY", "מפתח ה-API לא מוגדר (GEMINI_API_KEY).", "The API key is not set (GEMINI_API_KEY).");
 		s("aierr.NETWORK", "אין חיבור לרשת.", "There is no network connection.");
 		s("aierr.RATE_LIMIT", "הגעתם למכסת הבקשות. נסו שוב בעוד דקה.", "The request quota is used up. Try again in a minute.");

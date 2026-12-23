@@ -67,24 +67,31 @@ The whole interface is available in **Hebrew or English**, chosen by the user in
 ```
 src/
   game/      Game engine (jMonkeyEngine)
-    MedicalSim3D        Entry point; wires all components together
-    MainMenuScreen      Scenario, arena and language selection screen
+    MedicalSim3D        Entry point and the course of an exercise: menu, build, run, pause, debrief
+    MainMenuScreen      The main menu: panel, key card, study buttons and the moving background
     BackgroundFlipbook  Slow zoom/pan background for the main menu
-    UiFont              Builds an in-game bitmap font from a system font at runtime
     SceneEnvironment    Camera, the medic's hands and their animations, arena setup
-    Arena               Procedural arenas (day/dusk/night): sky, ground, rocks, lights, shadows, fog, headlamp
-    PatientRegistry     Casualty spawning, animations, triage tags, blood pools
-    BloodPool           Spreading blood pool under a bleeding casualty
-    SimHud              On-screen UI: clock and tally, casualty card, crosshair, treatment progress, result toast
+    SceneSnapshot       Remembers the scene before an exercise and restores it afterwards
+    Arena, Terrain      Procedural arenas (day/dusk/night): sky, lights, shadows, fog, headlamp; ground, hills, rocks
+    Noise               Smooth noise shared by the ground, the blood pools and the wounds
+    PatientRegistry     Casualty spawning, animations, triage tags, picking
+    SimHud              Places the on-screen parts and passes them what the engine updates
     SimInputController  Input: look-at casualty detection, opening windows
     SimulationLog       Compact event log (treatments, triage, deaths) used for the debrief
-    ui/
-      CanvasSprite      A Java2D canvas shown as a texture in the GUI layer
-      GuiPointer        Mouse and keyboard input for in-game UI
-      Hotspots          Clickable areas, rebuilt at paint time
-      DeployScreen      The loading screen between the menu and the arena
-      PauseMenu         The Esc menu during an exercise
-      LearnScreen       Study screens: the treatment scheme and common trauma injuries
+    casualty/           How a casualty looks
+      CasualtyAppearance  Wounds, skin tone, build and pose for each injury
+      Body, BodyLayer     The model's joints, meshes and textures; paints wounds by 3D position
+      Wound, Spot         What each injury shows, and how one stain is shaded
+      Amputation, Flesh   Removing a forearm and building the stump
+      BloodPool           Spreading blood pool under a bleeding casualty
+    ui/                 In-game interface
+      CanvasSprite, ClickSprite  A Java2D canvas shown as a texture; the clickable kind
+      GuiPointer, Hotspots       Mouse and keyboard input; clickable areas, rebuilt at paint time
+      DeployScreen        The loading screen between the menu and the arena
+      PauseMenu           The Esc menu during an exercise
+      LearnScreen, LearnPage, TopicPainter  Study screens: the treatment scheme and common trauma injuries
+      hud/                Clock and tally, casualty card, crosshair, treatment progress, result toast, key hints
+      menu/               Main panel, key card, study card, icons
   i18n/      Hebrew and English text
     I18n, Strings, Lang, Settings (remembers the chosen language)
   model/     Medical logic
@@ -93,7 +100,8 @@ src/
     AiTreatmentOutcome  Structured result returned from the AI
   network/   AI communication
     GeminiClient        HTTP call to the Gemini API (system instruction, JSON schema, retry on 429/503)
-    AiTreatmentService  Prompts for treatment and debrief, judged by the scenario's knowledge modules
+    AiTreatmentService  Judges treatments and writes the debrief, using the scenario's knowledge modules
+    Prompts             The instructions sent to the AI
     AiError             Stable error codes, shown to the user in their language
     TokenMeter          Logs token usage of every Gemini call
   knowledge/ Treatment knowledge pack
@@ -101,19 +109,20 @@ src/
     LearnPack           Loads the study screens' text from Protocols/learn (local only)
   ui/        Swing windows
     Theme               Colors, radii and fonts shared by the whole interface
-    kit/                Rounded panels, buttons, segmented toggle, window shell, text helpers
+    kit/                Painting helpers, rounded panels, buttons, window shell, layout helpers
     StartupWindow       Startup screen: loads the knowledge pack and checks the Gemini connection
     LoadingPanel        ECG loading animation shared by the startup screen and the debrief
-    TreatmentDialog, InventoryWindow, DebriefWindow
+    TreatmentDialog, InventoryWindow
+    DebriefWindow, DebriefDoc, CasualtyStrip  The debrief: window, report or timeline, result per casualty
 test/                    JUnit tests: deterioration and triage logic, knowledge pack loading, AI errors, translations
 fonts/                   IBM Plex Sans Hebrew and its license
 Models/                  Rigged glTF models of the casualty and the medic's hands, textures, arena previews
-lib/                     Libraries (jME 3.9, LWJGL 3.4, Lemur, Gson)
+lib/                     Libraries (jME 3.9, LWJGL 3.4, Gson)
 ```
 
 ## Tech stack
 
-Java 25, jMonkeyEngine 3.9 with LWJGL 3 (PBR lighting, GPU skinning, shadow and fog filters), Java2D for the in-game interface, Lemur, Swing for the report windows, Gson, and the Google Gemini API (model gemini-3.5-flash-lite). The 3D characters were rigged and animated in Blender.
+Java 25, jMonkeyEngine 3.9 with LWJGL 3 (PBR lighting, GPU skinning, shadow and fog filters), Java2D for the in-game interface, Swing for the report windows, Gson, and the Google Gemini API (model gemini-3.5-flash-lite). The 3D characters were rigged and animated in Blender.
 
 ## Running
 

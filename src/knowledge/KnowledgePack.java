@@ -13,6 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -28,6 +29,10 @@ public final class KnowledgePack {
 
 	public static final Path DEFAULT_DIR = Path.of("Protocols", "knowledge");
 	private static final int DEFAULT_BUDGET = 3000;
+	/** שם מודול הוא שם קובץ פשוט. בלי זה "../x" ב-manifest היה שולח ל-AI קובץ מחוץ לתיקייה. */
+	private static final Pattern MODULE_NAME = Pattern.compile("[\\w-]+");
+
+	private static final Pattern DEBRIEF_LINE = Pattern.compile("(?m)^DEBRIEF:.*(\\R|$)");
 
 	/** טקסט התרחיש שנשלח ל-Gemini, ומה שכדאי לדעת עליו. */
 	public record Scenario(String text, int estimatedTokens, List<String> modules, List<String> unmappedInjuries,
@@ -49,7 +54,7 @@ public final class KnowledgePack {
 		this.maxScenarioTokens = maxScenarioTokens;
 	}
 
-	/** חבילה ריקה: המשחק ממשיך כמו קודם, בלי הקשר. */
+	/** חבילה ריקה: המשחק עובד, וה-AI שופט בלי הקשר. */
 	public static KnowledgePack empty(String reason) {
 		return new KnowledgePack(List.of(), Map.of(), Map.of(), List.of(reason), DEFAULT_BUDGET);
 	}
@@ -90,6 +95,10 @@ public final class KnowledgePack {
 		injuries.values().forEach(needed::addAll);
 		Map<String, String> modules = new LinkedHashMap<>();
 		for (String name : needed) {
+			if (!MODULE_NAME.matcher(name).matches()) {
+				problems.add("invalid module name: " + name);
+				continue;
+			}
 			Path file = dir.resolve(name + ".txt");
 			if (!Files.isRegularFile(file)) {
 				problems.add("missing module: " + name + ".txt");
@@ -119,11 +128,6 @@ public final class KnowledgePack {
 
 	public Set<String> moduleNames() {
 		return modules.keySet();
-	}
-
-	public int moduleTokens(String module) {
-		String text = modules.get(module);
-		return text == null ? 0 : estimateTokens(text);
 	}
 
 	/** סוגי הפציעה במשחק שאין להם מיפוי ב-manifest. */
@@ -177,7 +181,7 @@ public final class KnowledgePack {
 		for (String name : names) {
 			String text = modules.get(name);
 			if (dropDebrief) {
-				text = text.replaceAll("(?m)^DEBRIEF:.*(\\R|$)", "");
+				text = DEBRIEF_LINE.matcher(text).replaceAll("");
 			}
 			sb.append(text.strip()).append("\n\n");
 		}

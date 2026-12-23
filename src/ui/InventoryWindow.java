@@ -2,13 +2,12 @@ package ui;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.ComponentOrientation;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
+import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
@@ -17,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 
 import javax.swing.BorderFactory;
-import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
@@ -29,6 +27,7 @@ import i18n.I18n;
 import model.MedicalInventory;
 import ui.Theme.Weight;
 import ui.kit.Paint;
+import ui.kit.Panels;
 import ui.kit.RoundedPanel;
 import ui.kit.Text;
 import ui.kit.TextLabel;
@@ -36,21 +35,23 @@ import ui.kit.WindowShell;
 
 /**
  * תיק החובש בזמן אמת: פריטים לפי קטגוריות, עם פס כמות, סימון של מה שעומד להיגמר,
- * מה שאזל ומה שנוצל הרגע. מתרענן כל חצי שנייה (כמו קודם). קריאה בלבד.
+ * מה שאזל ומה שנוצל הרגע. מתרענן כל חצי שנייה. קריאה בלבד.
  */
 public class InventoryWindow extends JFrame {
 
 	private static final int W = 440, H = 640;
+	private static final int CATEGORIES = 6;
 	private static final long JUST_USED_MS = 5000;
 
 	private final MedicalInventory inventory;
 	private final Map<String, Integer> initial = new HashMap<>();
 	private final Map<String, Integer> last = new HashMap<>();
 	private final Map<String, Long> usedAt = new HashMap<>();
-	private final TextLabel summary;
-	private final Filter filter;
-	private final KitList list;
-	private final Timer refreshTimer;
+	private final TextLabel summary = new TextLabel("", 12.5f, Theme.TEXT_MUTED).width(W - 48);
+	private final KitList list = new KitList();
+	/** מרענן את התצוגה כל חצי שנייה, כל עוד החלון פתוח. */
+	private final Timer refreshTimer = new Timer(500, e -> refreshInventoryDisplay());
+	/** הקטגוריה המוצגת, או -1 לכולן. */
 	private int category = -1;
 
 	public InventoryWindow(MedicalInventory inventory) {
@@ -59,75 +60,56 @@ public class InventoryWindow extends JFrame {
 		setUndecorated(true);
 		setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE); // סגירת החלון לא סוגרת את הסימולטור
 		RoundedPanel surface = WindowShell.install(this, this);
-		for (Map.Entry<String, Integer> e : inventory.getAllItems().entrySet()) {
-			initial.put(e.getKey(), Math.max(e.getValue(), MedicalInventory.initialCounts().getOrDefault(e.getKey(), 0)));
-			last.put(e.getKey(), e.getValue());
-		}
+		last.putAll(inventory.getAllItems());
+		initial.putAll(last);
+		MedicalInventory.initialCounts().forEach((item, count) -> initial.merge(item, count, Math::max));
 
-		JPanel top = new JPanel();
-		top.setOpaque(false);
-		top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+		JPanel top = Panels.column();
 		top.setBorder(BorderFactory.createEmptyBorder(22, 24, 10, 24));
-		JPanel head = new JPanel(new BorderLayout(12, 0));
-		head.setOpaque(false);
-		head.setAlignmentX(LEFT_ALIGNMENT);
-		JPanel names = new JPanel();
-		names.setOpaque(false);
-		names.setLayout(new BoxLayout(names, BoxLayout.Y_AXIS));
-		names.add(new TextLabel(I18n.t("kit.title"), Theme.font(Weight.SEMIBOLD, 21f), Theme.TEXT).width(320)
-				.lineHeight(30));
-		names.add(new TextLabel(I18n.t("kit.sub"), 13f, Theme.TEXT_2).width(320));
-		head.add(names, BorderLayout.CENTER);
-		JPanel closeWrap = new JPanel(new BorderLayout());
-		closeWrap.setOpaque(false);
-		closeWrap.add(WindowShell.closeButton(this::dispose), BorderLayout.NORTH);
-		head.add(closeWrap, BorderLayout.LINE_END);
-		WindowShell.dragBy(this, head);
-		WindowShell.dragBy(this, names);
-		top.add(head);
-		top.add(javax.swing.Box.createRigidArea(new Dimension(0, 10)));
-		summary = new TextLabel("", 12.5f, Theme.TEXT_MUTED).width(W - 48);
+		top.add(header());
+		top.add(Panels.gap(10));
 		top.add(summary);
-		top.add(javax.swing.Box.createRigidArea(new Dimension(0, 12)));
-		filter = new Filter();
-		top.add(filter);
+		top.add(Panels.gap(12));
+		top.add(new Filter());
 		surface.add(top, BorderLayout.NORTH);
 
-		list = new KitList();
-		JScrollPane scroll = new JScrollPane(list);
-		scroll.setOpaque(false);
-		scroll.getViewport().setOpaque(false);
+		JScrollPane scroll = Panels.scroll(list, 24);
 		scroll.setBorder(BorderFactory.createEmptyBorder(0, 14, 16, 14));
-		scroll.getVerticalScrollBar().setUnitIncrement(24);
-		scroll.getVerticalScrollBar().setUI(new ThinScroll());
-		scroll.getVerticalScrollBar().setOpaque(false);
-		scroll.getVerticalScrollBar().setPreferredSize(new Dimension(8, 0));
-		scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 		surface.add(scroll, BorderLayout.CENTER);
 
 		WindowShell.bindKey(this, WindowShell.esc(), "close", this::dispose);
-		getRootPane().applyComponentOrientation(
-				I18n.rtl() ? ComponentOrientation.RIGHT_TO_LEFT : ComponentOrientation.LEFT_TO_RIGHT);
+		Panels.orient(this);
 		setSize(W + WindowShell.SHADOW * 2, H);
 		setLocationRelativeTo(null);
 
 		refreshInventoryDisplay();
-		// טיימר שמרענן את התצוגה כל חצי שנייה
-		refreshTimer = new Timer(500, e -> refreshInventoryDisplay());
 		refreshTimer.start();
+	}
+
+	private JComponent header() {
+		JPanel names = Panels.column();
+		names.add(new TextLabel(I18n.t("kit.title"), Theme.font(Weight.SEMIBOLD, 21f), Theme.TEXT).width(320)
+				.lineHeight(30));
+		names.add(new TextLabel(I18n.t("kit.sub"), 13f, Theme.TEXT_2).width(320));
+		JPanel close = Panels.clear(new BorderLayout());
+		close.add(WindowShell.closeButton(this::dispose), BorderLayout.NORTH);
+		JPanel head = Panels.clear(new BorderLayout(12, 0));
+		head.add(names, BorderLayout.CENTER);
+		head.add(close, BorderLayout.LINE_END);
+		WindowShell.dragBy(this, head);
+		WindowShell.dragBy(this, names);
+		return head;
 	}
 
 	@Override
 	public void dispose() {
-		if (refreshTimer != null) {
-			refreshTimer.stop();
-		}
+		refreshTimer.stop();
 		super.dispose();
 	}
 
 	/** קורא את המלאי, מסמן מה ירד מאז הפעם הקודמת, ומצייר מחדש. */
 	public void refreshInventoryDisplay() {
-		Map<String, Integer> now = new HashMap<>(inventory.getAllItems());
+		Map<String, Integer> now = inventory.getAllItems();
 		long t = System.currentTimeMillis();
 		int low = 0, out = 0;
 		for (Map.Entry<String, Integer> e : now.entrySet()) {
@@ -170,12 +152,6 @@ public class InventoryWindow extends JFrame {
 		}
 		out.sort((a, b) -> I18n.item(a).compareTo(I18n.item(b)));
 		return out;
-	}
-
-	private static void aa(Graphics2D g) {
-		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-		g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
 	}
 
 	/** בורר קטגוריות בצורת גלולות שנשברות לשורות. */
@@ -236,7 +212,7 @@ public class InventoryWindow extends JFrame {
 			Font f = Theme.font(12.5f);
 			g.setFont(f);
 			float x = 0, y = 0;
-			for (int i = -1; i < 6; i++) {
+			for (int i = -1; i < CATEGORIES; i++) {
 				float w = Text.width(g, label(i)) + 26;
 				if (x > 0 && x + w > width) {
 					x = 0;
@@ -251,9 +227,7 @@ public class InventoryWindow extends JFrame {
 
 		@Override
 		public Dimension getPreferredSize() {
-			java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(1, 1,
-					java.awt.image.BufferedImage.TYPE_INT_ARGB);
-			Graphics2D g = img.createGraphics();
+			Graphics2D g = Paint.scratch();
 			int h = layoutPills(g, getWidth() > 0 ? getWidth() : W - 48);
 			g.dispose();
 			return new Dimension(W - 48, h);
@@ -266,8 +240,7 @@ public class InventoryWindow extends JFrame {
 
 		@Override
 		protected void paintComponent(Graphics g0) {
-			Graphics2D g = (Graphics2D) g0.create();
-			aa(g);
+			Graphics2D g = Paint.begin(g0);
 			layoutPills(g, getWidth());
 			for (float[] b : boxes) {
 				int i = (int) b[3];
@@ -287,7 +260,7 @@ public class InventoryWindow extends JFrame {
 
 		private int contentHeight() {
 			int h = 4;
-			for (int c = 0; c < 6; c++) {
+			for (int c = 0; c < CATEGORIES; c++) {
 				if (category >= 0 && c != category) {
 					continue;
 				}
@@ -306,13 +279,10 @@ public class InventoryWindow extends JFrame {
 
 		@Override
 		protected void paintComponent(Graphics g0) {
-			Graphics2D g = (Graphics2D) g0.create();
-			aa(g);
+			Graphics2D g = Paint.begin(g0);
 			int w = getWidth();
 			float l = 10, r = w - 10, y = 4;
-			boolean rtl = I18n.rtl();
-			long now = System.currentTimeMillis();
-			for (int c = 0; c < 6; c++) {
+			for (int c = 0; c < CATEGORIES; c++) {
 				if (category >= 0 && c != category) {
 					continue;
 				}
@@ -325,48 +295,48 @@ public class InventoryWindow extends JFrame {
 				y += HEAD;
 				Paint.round(g, l - 4, y - 2, r - l + 8, items.size() * ROW + 4, 14, Theme.FILL_SOFT);
 				for (int i = 0; i < items.size(); i++) {
-					String k = items.get(i);
-					int n = last.getOrDefault(k, 0), max = Math.max(1, initial.getOrDefault(k, n));
-					boolean out = n == 0, low = isLow(k, n);
-					Long used = usedAt.get(k);
-					boolean just = used != null && now - used < JUST_USED_MS;
-					float ry = y + i * ROW;
-					if (just) {
-						Paint.round(g, l, ry + 2, r - l, ROW - 4, 10, Theme.alpha(Theme.MONITOR, 0.12f));
-					}
-					if (i > 0) {
-						g.setColor(Theme.HAIRLINE);
-						g.fillRect(Math.round(l + 12), Math.round(ry), Math.round(r - l - 24), 1);
-					}
-					// שם הפריט בצד ההתחלה; כמות ופס בצד הסוף
-					float numW = 64, barW = 70;
-					float nameL = rtl ? l + 14 + numW + barW + 12 : l + 14;
-					float nameR = rtl ? r - 14 : r - 14 - numW - barW - 12;
-					Color nameC = out ? Theme.TEXT_MUTED : Theme.TEXT;
-					String name = Paint.fit(g, I18n.item(k), Theme.font(14.5f), nameR - nameL);
-					String tag = out ? I18n.t("kit.out") : just ? I18n.t("kit.justUsed") : null;
-					Paint.text(g, name, Theme.font(14.5f), nameC, nameL, nameR, ry + (tag != null ? 22 : 29), -1);
-					if (tag != null) {
-						Paint.text(g, tag, Theme.font(11.5f), out ? Theme.ERROR : Theme.MONITOR, nameL, nameR,
-								ry + 39, -1);
-					}
-					float barX = rtl ? l + 14 + numW : r - 14 - numW - barW;
-					Paint.round(g, barX, ry + ROW / 2f - 2.5f, barW, 5, 2.5f, new Color(255, 255, 255, 22));
-					float fw = barW * n / (float) max;
-					if (fw > 0) {
-						Color bc = low ? Theme.WARN : Theme.MONITOR;
-						Paint.round(g, rtl ? barX + barW - fw : barX, ry + ROW / 2f - 2.5f, Math.max(5, fw), 5, 2.5f,
-								bc);
-					}
-					String cnt = n + " / " + max;
-					Font cf = Theme.font(Weight.MEDIUM, 13.5f);
-					float cw = Paint.ltrWidth(g, cnt, cf);
-					float cx = rtl ? l + 14 : r - 14 - cw;
-					Paint.ltr(g, cnt, cf, out ? Theme.ERROR : low ? Theme.WARN : Theme.TEXT_SOFT, cx, ry + 29);
+					row(g, items.get(i), i == 0, l, r, y + i * ROW);
 				}
 				y += items.size() * ROW + 8;
 			}
 			g.dispose();
+		}
+
+		/** שורת פריט: שם בצד ההתחלה; כמות ופס בצד הסוף. */
+		private void row(Graphics2D g, String item, boolean first, float l, float r, float y) {
+			boolean rtl = I18n.rtl();
+			int n = last.getOrDefault(item, 0), max = Math.max(1, initial.getOrDefault(item, n));
+			boolean out = n == 0, low = isLow(item, n);
+			Long used = usedAt.get(item);
+			boolean just = used != null && System.currentTimeMillis() - used < JUST_USED_MS;
+			if (just) {
+				Paint.round(g, l, y + 2, r - l, ROW - 4, 10, Theme.alpha(Theme.MONITOR, 0.12f));
+			}
+			if (!first) {
+				g.setColor(Theme.HAIRLINE);
+				g.fillRect(Math.round(l + 12), Math.round(y), Math.round(r - l - 24), 1);
+			}
+			float numW = 64, barW = 70;
+			float nameL = rtl ? l + 14 + numW + barW + 12 : l + 14;
+			float nameR = rtl ? r - 14 : r - 14 - numW - barW - 12;
+			Font nameF = Theme.font(14.5f);
+			String tag = out ? I18n.t("kit.out") : just ? I18n.t("kit.justUsed") : null;
+			Paint.text(g, Paint.fit(g, I18n.item(item), nameF, nameR - nameL), nameF,
+					out ? Theme.TEXT_MUTED : Theme.TEXT, nameL, nameR, y + (tag != null ? 22 : 29), -1);
+			if (tag != null) {
+				Paint.text(g, tag, Theme.font(11.5f), out ? Theme.ERROR : Theme.MONITOR, nameL, nameR, y + 39, -1);
+			}
+			float barX = rtl ? l + 14 + numW : r - 14 - numW - barW, barY = y + ROW / 2f - 2.5f;
+			Paint.round(g, barX, barY, barW, 5, 2.5f, new Color(255, 255, 255, 22));
+			if (n > 0) {
+				float fill = barW * n / max;
+				Paint.round(g, rtl ? barX + barW - fill : barX, barY, Math.max(5, fill), 5, 2.5f,
+						low ? Theme.WARN : Theme.MONITOR);
+			}
+			String count = n + " / " + max;
+			Font countF = Theme.font(Weight.MEDIUM, 13.5f);
+			Paint.ltr(g, count, countF, out ? Theme.ERROR : low ? Theme.WARN : Theme.TEXT_SOFT,
+					rtl ? l + 14 : r - 14 - Paint.ltrWidth(g, count, countF), y + 29);
 		}
 
 		@Override
@@ -375,12 +345,12 @@ public class InventoryWindow extends JFrame {
 		}
 
 		@Override
-		public int getScrollableUnitIncrement(java.awt.Rectangle r, int o, int d) {
+		public int getScrollableUnitIncrement(Rectangle r, int o, int d) {
 			return ROW / 2;
 		}
 
 		@Override
-		public int getScrollableBlockIncrement(java.awt.Rectangle r, int o, int d) {
+		public int getScrollableBlockIncrement(Rectangle r, int o, int d) {
 			return r.height - ROW;
 		}
 
@@ -392,40 +362,6 @@ public class InventoryWindow extends JFrame {
 		@Override
 		public boolean getScrollableTracksViewportHeight() {
 			return false;
-		}
-	}
-
-	/** פס גלילה דק ושקט. */
-	static final class ThinScroll extends javax.swing.plaf.basic.BasicScrollBarUI {
-		@Override
-		protected void paintTrack(Graphics g, JComponent c, java.awt.Rectangle r) {
-		}
-
-		@Override
-		protected void paintThumb(Graphics g0, JComponent c, java.awt.Rectangle r) {
-			if (r.isEmpty()) {
-				return;
-			}
-			Graphics2D g = (Graphics2D) g0.create();
-			aa(g);
-			Paint.round(g, r.x + 2, r.y + 2, r.width - 4, r.height - 4, 3, new Color(255, 255, 255, 40));
-			g.dispose();
-		}
-
-		@Override
-		protected javax.swing.JButton createDecreaseButton(int o) {
-			return zero();
-		}
-
-		@Override
-		protected javax.swing.JButton createIncreaseButton(int o) {
-			return zero();
-		}
-
-		private static javax.swing.JButton zero() {
-			javax.swing.JButton b = new javax.swing.JButton();
-			b.setPreferredSize(new Dimension(0, 0));
-			return b;
 		}
 	}
 }

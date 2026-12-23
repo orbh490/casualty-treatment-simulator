@@ -3,12 +3,17 @@ package ui.kit;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.font.FontRenderContext;
 import java.awt.font.LineBreakMeasurer;
 import java.awt.font.TextAttribute;
 import java.awt.font.TextLayout;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
 import java.text.AttributedString;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,6 +25,94 @@ import ui.Theme;
 public final class Paint {
 
 	private Paint() {
+	}
+
+	/** החלקת קצוות וטקסט, ומידות טקסט מדויקות. כל ציור בפרויקט עובר דרך כאן. */
+	public static Graphics2D smooth(Graphics2D g) {
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+		g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+		return g;
+	}
+
+	/** עותק מוחלק לציור ב-paintComponent. צריך dispose בסוף. */
+	public static Graphics2D begin(Graphics g) {
+		return smooth((Graphics2D) g.create());
+	}
+
+	/** Graphics בלי תמונה אמיתית, למדידת טקסט לפני שיש על מה לצייר. צריך dispose בסוף. */
+	public static Graphics2D scratch() {
+		return new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
+	}
+
+	/** קו עם קצוות ופינות עגולים. */
+	public static BasicStroke pen(float width) {
+		return new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+	}
+
+	/** לוח: מילוי מעוגל עם קו מתאר עדין. */
+	public static void panel(Graphics2D g, float x, float y, float w, float h, float r, Color fill) {
+		round(g, x, y, w, h, r, fill);
+		roundStroke(g, x, y, w, h, r, Theme.HAIRLINE, 1f);
+	}
+
+	/** חץ קטן. dir: 1 ימינה, -1 שמאלה. scale 1 הוא חץ של 5 על 10 פיקסלים. */
+	public static void chevron(Graphics2D g, float cx, float cy, int dir, float scale, Color c) {
+		g.setColor(c);
+		g.setStroke(pen(1.8f * scale));
+		Path2D p = new Path2D.Float();
+		p.moveTo(cx - 2.5f * scale * dir, cy - 5 * scale);
+		p.lineTo(cx + 2.5f * scale * dir, cy);
+		p.lineTo(cx - 2.5f * scale * dir, cy + 5 * scale);
+		g.draw(p);
+	}
+
+	/** לוגו המוצר: צלב לבן בריבוע אדום עגול. */
+	public static void logo(Graphics2D g, float x, float y, float size) {
+		round(g, x, y, size, size, size * 0.28f, Theme.PRIMARY);
+		cross(g, x + size / 2f, y + size / 2f, size * 0.44f);
+	}
+
+	/** צלב רפואי לבן. */
+	public static void cross(Graphics2D g, float cx, float cy, float size) {
+		float a = size / 2f, b = size * 0.15f;
+		Path2D p = new Path2D.Float();
+		p.moveTo(cx - b, cy - a);
+		p.lineTo(cx + b, cy - a);
+		p.lineTo(cx + b, cy - b);
+		p.lineTo(cx + a, cy - b);
+		p.lineTo(cx + a, cy + b);
+		p.lineTo(cx + b, cy + b);
+		p.lineTo(cx + b, cy + a);
+		p.lineTo(cx - b, cy + a);
+		p.lineTo(cx - b, cy + b);
+		p.lineTo(cx - a, cy + b);
+		p.lineTo(cx - a, cy - b);
+		p.lineTo(cx - b, cy - b);
+		p.closePath();
+		g.setColor(Color.WHITE);
+		g.fill(p);
+	}
+
+	/**
+	 * תג טריאז' בצד הסוף של [left, right], ברוחב הטקסט. priority: 1-3 צבע, 4 מת, 0 עוד
+	 * לא סווג (קו מקווקו). baseline נמדד מראש התג.
+	 */
+	public static void triageTag(Graphics2D g, int priority, float left, float right, float y, float h, float padX,
+			Font f, float baseline) {
+		String label = priority == 0 ? I18n.t("triage.none") : I18n.triage(priority);
+		g.setFont(f);
+		float w = Text.width(g, label) + padX * 2, x = I18n.rtl() ? left : right - w;
+		if (priority == 0) {
+			roundDashed(g, x, y, w, h, h / 2, new Color(255, 255, 255, 90));
+		} else {
+			round(g, x, y, w, h, h / 2, Theme.triageColor(priority));
+		}
+		if (priority == 4) {
+			roundStroke(g, x, y, w, h, h / 2, new Color(255, 255, 255, 60), 1f);
+		}
+		Color text = priority == 0 ? Theme.TEXT_2 : priority == 2 ? new Color(30, 26, 12) : Color.WHITE;
+		text(g, label, f, text, x, x + w, y + baseline, 0);
 	}
 
 	public static void round(Graphics2D g, float x, float y, float w, float h, float r, Color fill) {
@@ -59,7 +152,7 @@ public final class Paint {
 
 	public static void dot(Graphics2D g, float cx, float cy, float r, Color c) {
 		g.setColor(c);
-		g.fill(new java.awt.geom.Ellipse2D.Float(cx - r, cy - r, r * 2, r * 2));
+		g.fill(new Ellipse2D.Float(cx - r, cy - r, r * 2, r * 2));
 	}
 
 	/** טקסט בשורה אחת. align: -1 תחילת שורה (לפי שפה), 0 מרכז, 1 סוף שורה. */
@@ -137,9 +230,5 @@ public final class Paint {
 			t = t.substring(0, t.length() - 1);
 		}
 		return t + "…";
-	}
-
-	public static Font font(Theme.Weight w, float size) {
-		return Theme.font(w, size);
 	}
 }

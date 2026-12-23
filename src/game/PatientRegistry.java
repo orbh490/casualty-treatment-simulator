@@ -1,7 +1,9 @@
 package game;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
@@ -10,7 +12,6 @@ import com.jme3.asset.AssetManager;
 import com.jme3.bounding.BoundingBox;
 import com.jme3.collision.CollisionResults;
 import com.jme3.material.Material;
-import com.jme3.material.RenderState;
 import com.jme3.math.ColorRGBA;
 import com.jme3.math.FastMath;
 import com.jme3.math.Ray;
@@ -23,6 +24,8 @@ import com.jme3.scene.shape.Box;
 import com.jme3.scene.shape.Quad;
 import com.jme3.util.mikktspace.MikktspaceTangentGenerator;
 
+import game.casualty.BloodPool;
+import game.casualty.CasualtyAppearance;
 import model.Patient;
 
 /**
@@ -37,38 +40,59 @@ public class PatientRegistry {
 	 */
 	private static final float GROUND_SINK = -0.05f;
 
-	private static final String[] INJURY_DESCRIPTIONS = { "Gunshot wound to the abdomen", "Gunshot wound to the chest",
+	/** שמות האנימציות בקובץ המודל. */
+	private static final String BREATHE = "Breathe", PAIN = "Pain", DEATH = "Death";
+
+	private static final List<String> INJURY_DESCRIPTIONS = List.of("Gunshot wound to the abdomen", "Gunshot wound to the chest",
 			"Shrapnel wound to the leg", "Second-degree burns to the limbs", "Open fracture of the femur",
 			"Head injury with suspected concussion", "Traumatic amputation of an upper limb",
-			"Blunt trauma to the abdomen", "Stab wound to the chest", "Blast injury from an explosion" };
+			"Blunt trauma to the abdomen", "Stab wound to the chest", "Blast injury from an explosion");
+
+	private static final List<String> NATO_NAMES = List.of("Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot",
+			"Golf", "Hotel", "India", "Juliett", "Kilo", "Lima");
+
+	/** פצוע אחד בזירה: המצב הרפואי וכל מה שמצויר בשבילו. */
+	private static final class Casualty {
+		final Patient patient;
+		final Spatial model;
+		final Geometry pickBox;
+		/** מוצג רק אחרי שהחובש מסווג את הפצוע ידנית. */
+		final Geometry triageTag;
+		final BloodPool blood;
+		final AnimComposer composer;
+		String animation;
+
+		Casualty(Patient patient, Spatial model, Geometry pickBox, Geometry triageTag, BloodPool blood,
+				AnimComposer composer, String animation) {
+			this.patient = patient;
+			this.model = model;
+			this.pickBox = pickBox;
+			this.triageTag = triageTag;
+			this.blood = blood;
+			this.composer = composer;
+			this.animation = animation;
+		}
+	}
 
 	/** כל סוגי הפציעה שהמשחק מגריל; חבילת הידע ממפה כל אחד מהם למודולים. */
-	public static java.util.List<String> injuryTypes() {
-		return java.util.List.of(INJURY_DESCRIPTIONS);
+	public static List<String> injuryTypes() {
+		return INJURY_DESCRIPTIONS;
 	}
 
 	/** שמות הפצועים (מפתחות קוד יציבים; ה-UI מציג אותם בתעתיק לפי השפה). */
-	public static java.util.List<String> natoNames() {
-		return java.util.List.of(NATO_NAMES);
+	public static List<String> natoNames() {
+		return NATO_NAMES;
 	}
-
-	private static final String[] NATO_NAMES = { "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf",
-			"Hotel", "India", "Juliett", "Kilo", "Lima" };
 
 	private final AssetManager assetManager;
 	private final Node rootNode;
 	private final Random random = new Random();
 
-	private final Map<String, Patient> patientsArea = new HashMap<>();
-	private final Map<String, BloodPool> bloodPools = new HashMap<>();
-	private final Map<String, Geometry> triageTags = new HashMap<>();
-	private final Map<String, Geometry> pickBoxes = new HashMap<>();
+	private final Map<String, Casualty> casualties = new HashMap<>();
 
-	private float totalTime = 0;
 	private Spatial patientTemplate;
 	private CasualtyAppearance appearance;
-	private final Map<String, AnimComposer> composers = new HashMap<>();
-	private final Map<String, String> currentAnim = new HashMap<>();
+	private Material pickMaterial;
 
 	public PatientRegistry(AssetManager assetManager, Node rootNode) {
 		this.assetManager = assetManager;
@@ -105,9 +129,9 @@ public class PatientRegistry {
 			}
 			int diastolic = Math.max(systolic - 30 - random.nextInt(11), 40);
 			boolean bleeding = random.nextDouble() < bleedingChance;
-			String injury = INJURY_DESCRIPTIONS[random.nextInt(INJURY_DESCRIPTIONS.length)];
+			String injury = INJURY_DESCRIPTIONS.get(random.nextInt(INJURY_DESCRIPTIONS.size()));
 
-			spawnPatient(NATO_NAMES[i % NATO_NAMES.length], x, z, priority, heartRate, systolic + "/" + diastolic,
+			spawnPatient(NATO_NAMES.get(i % NATO_NAMES.size()), x, z, priority, heartRate, systolic + "/" + diastolic,
 					bleeding, injury);
 		}
 	}
@@ -116,57 +140,66 @@ public class PatientRegistry {
 			String injuryDescription) {
 		Spatial patientModel = patientTemplate().deepClone(); // לכל פצוע שלד ואנימציה משלו
 		patientModel.setName(id);
-		patientModel.setUserData("PatientID", id);
 		patientModel.setLocalTranslation(x, GROUND_SINK, z);
 		// הפציעה נראית על הגוף, ולכל פצוע גוון עור, מבנה גוף ותנוחה משלו
 		Vector3f woundOnBody = appearance.apply(patientModel, injuryDescription, bleeding, random);
 		rootNode.attachChild(patientModel);
-		// תיבת בחירה בלתי נראית סביב הגוף השוכב (ר' pick)
-		Geometry pickBox = new Geometry(id + "_Pick", new Box(0.55f, 0.25f, 1.0f));
-		pickBox.setMaterial(pickMaterial());
-		pickBox.setCullHint(Spatial.CullHint.Always);
-		pickBox.setLocalTranslation(0, 0.2f, -0.05f);
+		Geometry pickBox = pickBox(id);
 		((Node) patientModel).attachChild(pickBox);
-		pickBoxes.put(id, pickBox);
+
 		AnimComposer composer = findComposer(patientModel);
-		Vector3f wound;
 		if (composer != null) {
-			composers.put(id, composer);
-			composer.setCurrentAction("Breathe");
+			composer.setCurrentAction(BREATHE);
 			// מיקום הפצע בעולם לפי תנוחת השכיבה (בתנוחת המנוחה הדמות עומדת). מחילים את
 			// האנימציה בנקודה שאחרי המעבר הרך מתנוחת המנוחה, ורק אז מחשבים.
 			composer.setTime(AnimComposer.DEFAULT_LAYER, 1.0);
 			composer.update(0);
-			wound = appearance.worldOf(patientModel, woundOnBody);
+		}
+		Vector3f wound = appearance.worldOf(patientModel, woundOnBody);
+		if (composer != null) {
 			// מתחילים בנקודה אקראית במחזור (אחרי המעבר) כדי שהפצועים לא ינשמו בסנכרון
 			composer.setTime(AnimComposer.DEFAULT_LAYER, 0.5 + random.nextDouble() * 2.0);
-			currentAnim.put(id, "Breathe");
-		} else {
-			wound = appearance.worldOf(patientModel, woundOnBody);
 		}
 
-		// --- סמן טריאז' טקטי (Billboard) ---
-		Quad tagShape = new Quad(0.15f, 0.15f);
-		Geometry triageTag = new Geometry(id + "_Tag", tagShape);
+		Patient patient = new Patient(id, hr, bp, bleeding, priority, injuryDescription);
+		// שלולית דם מתחת לפצע, שמתפשטת כל עוד הפצוע מדמם
+		BloodPool blood = new BloodPool(assetManager, rootNode, id, wound.x, wound.z, bleeding);
+		casualties.put(id, new Casualty(patient, patientModel, pickBox, triageTag(patient, x, z), blood, composer,
+				composer == null ? null : BREATHE));
+	}
+
+	/** תיבת בחירה בלתי נראית סביב הגוף השוכב (ר' pick). */
+	private Geometry pickBox(String id) {
+		if (pickMaterial == null) {
+			pickMaterial = new Material(assetManager, "Common/MatDefs/Misc/Unshaded.j3md");
+		}
+		Geometry box = new Geometry(id + "_Pick", new Box(0.55f, 0.25f, 1.0f));
+		box.setMaterial(pickMaterial);
+		box.setCullHint(Spatial.CullHint.Always);
+		box.setLocalTranslation(0, 0.2f, -0.05f);
+		return box;
+	}
+
+	/** ריבוע צבעוני מעל הפצוע, שתמיד פונה למצלמה. */
+	private Geometry triageTag(Patient p, float x, float z) {
+		Geometry tag = new Geometry(p.getId() + "_Tag", new Quad(0.15f, 0.15f));
 		Material mat = new Material(assetManager, "Common/MatDefs/Misc/Unshaded.j3md");
-		if (priority == 1)
-			mat.setColor("Color", ColorRGBA.Red);
-		else if (priority == 2)
-			mat.setColor("Color", ColorRGBA.Yellow);
-		else
-			mat.setColor("Color", ColorRGBA.Green);
-		triageTag.setMaterial(mat);
-		triageTag.setLocalTranslation(x - 0.25f, 1.5f, z + 0.25f);
+		mat.setColor("Color", tagColor(p));
+		tag.setMaterial(mat);
+		tag.setLocalTranslation(x - 0.25f, 1.5f, z + 0.25f);
+		tag.addControl(new BillboardControl());
+		return tag;
+	}
 
-		BillboardControl billboard = new BillboardControl();
-		triageTag.addControl(billboard);
-		// לא מצרפים לזירה עדיין - התג מוצג רק אחרי שהחובש מסווג את הפצוע ידנית (ב-tick())
-		triageTags.put(id, triageTag);
-
-		patientsArea.put(id, new Patient(id, hr, bp, bleeding, priority, injuryDescription));
-
-		// --- שלולית דם: מתחת לפצע, מתפשטת כל עוד הפצוע מדמם (ר' BloodPool) ---
-		bloodPools.put(id, new BloodPool(assetManager, rootNode, id, wound.x, wound.z, bleeding));
+	private static ColorRGBA tagColor(Patient p) {
+		if (p.isDead()) {
+			return ColorRGBA.Black;
+		}
+		return switch (p.getTriagePriority()) {
+			case 1 -> ColorRGBA.Red;
+			case 2 -> ColorRGBA.Yellow;
+			default -> ColorRGBA.Green;
+		};
 	}
 
 	/**
@@ -203,136 +236,105 @@ public class PatientRegistry {
 		return found[0];
 	}
 
+	/** הפצוע, או null אם אין כזה. */
 	public Patient get(String id) {
-		return patientsArea.get(id);
-	}
-
-	public boolean contains(String id) {
-		return patientsArea.containsKey(id);
+		Casualty c = casualties.get(id);
+		return c == null ? null : c.patient;
 	}
 
 	public Collection<Patient> all() {
-		return patientsArea.values();
+		List<Patient> patients = new ArrayList<>(casualties.size());
+		for (Casualty c : casualties.values()) {
+			patients.add(c.patient);
+		}
+		return patients;
 	}
 
-	/** מסיר את הוויזואלים של פצוע מפונה מהזירה (המודל, התג, וכתם הדם) - הפצוע עצמו נשאר לצורך התחקיר. */
+	/** מסיר פצוע מפונה מהזירה. המצב הרפואי שלו נשאר, לצורך התחקיר. */
 	public void evacuate(String id) {
-		Spatial patientModel = rootNode.getChild(id);
-		if (patientModel != null) {
-			rootNode.detachChild(patientModel);
-		}
-		composers.remove(id);
-		pickBoxes.remove(id);
-		Geometry tag = triageTags.remove(id);
-		if (tag != null) {
-			rootNode.detachChild(tag);
-		}
-		BloodPool blood = bloodPools.remove(id);
-		if (blood != null) {
-			blood.remove();
+		Casualty c = casualties.get(id);
+		if (c != null) {
+			c.model.removeFromParent();
+			c.triageTag.removeFromParent();
+			c.blood.remove();
 		}
 	}
 
-	/** האם כל הפצועים "טופלו" - מפונים או מתים - כך שלא נשאר עוד מה לעשות בזירה. */
+	/** האם כל הפצועים מפונים או מתים, כך שלא נשאר מה לעשות בזירה. */
 	public boolean allResolved() {
-		return patientsArea.values().stream().allMatch(p -> p.isDead() || p.isEvacuated());
+		return casualties.values().stream().allMatch(c -> c.patient.isDead() || c.patient.isEvacuated());
+	}
+
+	/** בכל פריים: אנימציה לפי מצב הפצוע, והתפשטות הדם. */
+	public void updateBreathing(float tpf) {
+		for (Casualty c : casualties.values()) {
+			if (!inScene(c)) {
+				continue;
+			}
+			if (c.composer != null) {
+				animate(c);
+			}
+			c.blood.update(tpf);
+		}
+	}
+
+	private static boolean inScene(Casualty c) {
+		return c.model.getParent() != null;
 	}
 
 	/**
-	 * בוחר כל frame את האנימציה שמתאימה למצב הפצוע: מוות (פעם אחת, ונשאר בתנוחה
-	 * האחרונה), כאב (מדמם או דופק מעל 120), או נשימה. מהירות הנשימה תלויה בדופק.
+	 * מוות (פעם אחת, ונשאר בתנוחה האחרונה), כאב (מדמם או דופק מעל 120), או נשימה
+	 * שהמהירות שלה תלויה בדופק.
 	 */
-	public void updateBreathing(float tpf) {
-		totalTime += tpf;
-		for (Patient p : patientsArea.values()) {
-			AnimComposer composer = composers.get(p.getId());
-			if (composer == null)
-				continue;
-
-			String wanted;
-			if (p.isDead())
-				wanted = "Death";
-			else if (p.getIsBleeding() || p.getHeartRate() >= 120)
-				wanted = "Pain";
-			else
-				wanted = "Breathe";
-
-			if (!wanted.equals(currentAnim.get(p.getId()))) {
-				composer.setCurrentAction(wanted);
-				composer.getLayer(AnimComposer.DEFAULT_LAYER).setLooping(!wanted.equals("Death"));
-				currentAnim.put(p.getId(), wanted);
-			}
-			if (wanted.equals("Breathe")) {
-				composer.setGlobalSpeed(FastMath.clamp(p.getHeartRate() / 75f, 0.6f, 2.0f));
-			} else {
-				composer.setGlobalSpeed(1f);
-			}
+	private static void animate(Casualty c) {
+		Patient p = c.patient;
+		String wanted = p.isDead() ? DEATH : p.getIsBleeding() || p.getHeartRate() >= 120 ? PAIN : BREATHE;
+		if (!wanted.equals(c.animation)) {
+			c.composer.setCurrentAction(wanted);
+			c.composer.getLayer(AnimComposer.DEFAULT_LAYER).setLooping(!wanted.equals(DEATH));
+			c.animation = wanted;
 		}
-		for (BloodPool pool : bloodPools.values()) {
-			pool.update(tpf);
-		}
+		c.composer.setGlobalSpeed(
+				wanted.equals(BREATHE) ? FastMath.clamp(p.getHeartRate() / 75f, 0.6f, 2.0f) : 1f);
 	}
 
-	/** הידרדרות מדדים, גדילת כתם דם, וצביעת תג טריאז' - רצה פעם בשנייה */
+	/** פעם בשנייה: הידרדרות המדדים, גדילת כתם הדם וצבע תג הטריאז'. */
 	public void tick() {
-		for (Patient p : patientsArea.values()) {
+		for (Casualty c : casualties.values()) {
+			Patient p = c.patient;
 			p.updateCondition(1);
-
-			BloodPool pool = bloodPools.get(p.getId());
-			if (pool != null) {
-				pool.tick(p.getIsBleeding() && !p.isDead());
+			if (!inScene(c)) {
+				continue;
 			}
-
-			Geometry tag = triageTags.get(p.getId());
-			if (tag != null && p.isTriageLocked() && tag.getParent() == null) {
-				// הופעה ראשונה - החובש עכשיו סיווג את הפצוע
-				rootNode.attachChild(tag);
-			}
-			if (tag != null && tag.getParent() != null) {
-				if (p.isDead()) {
-					tag.getMaterial().setColor("Color", ColorRGBA.Black);
-				} else if (p.getTriagePriority() == 1) {
-					tag.getMaterial().setColor("Color", ColorRGBA.Red);
-				} else if (p.getTriagePriority() == 2) {
-					tag.getMaterial().setColor("Color", ColorRGBA.Yellow);
-				} else {
-					tag.getMaterial().setColor("Color", ColorRGBA.Green);
+			c.blood.tick(p.getIsBleeding() && !p.isDead());
+			if (p.isTriageLocked()) {
+				if (c.triageTag.getParent() == null) {
+					rootNode.attachChild(c.triageTag);
 				}
+				c.triageTag.getMaterial().setColor("Color", tagColor(p));
 			}
 		}
 	}
 
-	/** הפצוע הקרוב ביותר שהקרן פוגעת בתיבת הבחירה שלו, או null. */
+	/**
+	 * הפצוע הקרוב ביותר שהקרן פוגעת בתיבת הבחירה שלו, או null. תיבה ולא הגוף עצמו:
+	 * הרשת מונפשת בכרטיס הגרפי, ובשביל המעבד היא עדיין עומדת בתנוחת המנוחה.
+	 */
 	public String pick(Ray ray) {
 		String best = null;
-		float bestD = Float.MAX_VALUE;
-		for (Map.Entry<String, Geometry> e : pickBoxes.entrySet()) {
-			CollisionResults r = new CollisionResults();
-			e.getValue().collideWith(ray, r);
-			if (r.size() > 0 && r.getClosestCollision().getDistance() < bestD) {
-				bestD = r.getClosestCollision().getDistance();
-				best = e.getKey();
+		float bestDistance = Float.MAX_VALUE;
+		CollisionResults hits = new CollisionResults();
+		for (Casualty c : casualties.values()) {
+			if (!inScene(c)) {
+				continue;
+			}
+			hits.clear();
+			c.pickBox.collideWith(ray, hits);
+			if (hits.size() > 0 && hits.getClosestCollision().getDistance() < bestDistance) {
+				bestDistance = hits.getClosestCollision().getDistance();
+				best = c.patient.getId();
 			}
 		}
 		return best;
-	}
-
-	private Material pickMaterial;
-
-	private Material pickMaterial() {
-		if (pickMaterial == null)
-			pickMaterial = new Material(assetManager, "Common/MatDefs/Misc/Unshaded.j3md");
-		return pickMaterial;
-	}
-
-	/** מטפס במעלה עץ ה-Spatial שנפגע ע"י ray-cast עד ל-userdata PatientID */
-	public String resolvePatientId(Spatial hitSpatial) {
-		while (hitSpatial != null) {
-			if (hitSpatial.getUserData("PatientID") != null) {
-				return hitSpatial.getUserData("PatientID");
-			}
-			hitSpatial = hitSpatial.getParent();
-		}
-		return null;
 	}
 }

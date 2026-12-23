@@ -3,24 +3,29 @@ package ui.kit;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
 import java.awt.Point;
-import java.awt.RenderingHints;
 import java.awt.Window;
+import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Line2D;
 import java.awt.geom.RoundRectangle2D;
 
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.RootPaneContainer;
 
+import i18n.I18n;
 import ui.Theme;
 
 /**
@@ -84,9 +89,9 @@ public final class WindowShell {
 	public static void bindKey(RootPaneContainer rpc, KeyStroke key, String name, Runnable action) {
 		JComponent root = rpc.getRootPane();
 		root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(key, name);
-		root.getActionMap().put(name, new javax.swing.AbstractAction() {
+		root.getActionMap().put(name, new AbstractAction() {
 			@Override
-			public void actionPerformed(java.awt.event.ActionEvent e) {
+			public void actionPerformed(ActionEvent e) {
 				action.run();
 			}
 		});
@@ -97,9 +102,9 @@ public final class WindowShell {
 		JComponent b = new JComponent() {
 			boolean hover;
 			{
-				setPreferredSize(new java.awt.Dimension(32, 32));
+				setPreferredSize(new Dimension(32, 32));
 				setMaximumSize(getPreferredSize());
-				setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+				setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 				addMouseListener(new MouseAdapter() {
 					@Override
 					public void mouseClicked(MouseEvent e) {
@@ -122,21 +127,19 @@ public final class WindowShell {
 
 			@Override
 			protected void paintComponent(Graphics g0) {
-				Graphics2D g = (Graphics2D) g0.create();
-				g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+				Graphics2D g = Paint.begin(g0);
 				if (hover) {
 					g.setColor(Theme.FILL_HOVER);
 					g.fillOval(0, 0, 32, 32);
 				}
 				g.setColor(hover ? Theme.TEXT : Theme.TEXT_2);
-				g.setStroke(new java.awt.BasicStroke(1.7f, java.awt.BasicStroke.CAP_ROUND,
-						java.awt.BasicStroke.JOIN_ROUND));
-				g.draw(new java.awt.geom.Line2D.Float(11, 11, 21, 21));
-				g.draw(new java.awt.geom.Line2D.Float(21, 11, 11, 21));
+				g.setStroke(Paint.pen(1.7f));
+				g.draw(new Line2D.Float(11, 11, 21, 21));
+				g.draw(new Line2D.Float(21, 11, 11, 21));
 				g.dispose();
 			}
 		};
-		b.setToolTipText(i18n.I18n.t("common.close"));
+		b.setToolTipText(I18n.t("common.close"));
 		return b;
 	}
 
@@ -172,8 +175,7 @@ public final class WindowShell {
 				super.paintComponent(g0);
 				return;
 			}
-			Graphics2D g = (Graphics2D) g0.create();
-			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			Graphics2D g = Paint.begin(g0);
 			int w = getWidth(), h = getHeight();
 			for (int i = SHADOW; i > 0; i -= 2) {
 				float a = 0.045f * (1f - i / (float) SHADOW) + 0.004f;

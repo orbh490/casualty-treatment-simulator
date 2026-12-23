@@ -53,6 +53,16 @@ class KnowledgePackTest {
 	}
 
 	@Test
+	void moduleNameCannotLeaveTheFolder() throws IOException {
+		Files.createDirectory(dir.resolve("pack"));
+		write("private.txt", "SECRET");
+		write("pack/manifest.json", "{\"always\":[\"../private\"],\"injuries\":{}}");
+		KnowledgePack pack = KnowledgePack.load(dir.resolve("pack"));
+		assertTrue(pack.isEmpty());
+		assertEquals(List.of("invalid module name: ../private"), pack.problems());
+	}
+
+	@Test
 	void unmappedInjuryIsReported() throws IOException {
 		manifest("\"Burn\":[\"burns\"]", 3000);
 		module("core", "ORDER");
