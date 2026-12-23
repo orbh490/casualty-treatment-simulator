@@ -1,20 +1,25 @@
-package game;
+package game.casualty;
 
 import java.nio.ByteBuffer;
 
 import com.jme3.asset.AssetManager;
+import com.jme3.bounding.BoundingBox;
 import com.jme3.material.Material;
 import com.jme3.math.ColorRGBA;
 import com.jme3.math.FastMath;
+import com.jme3.math.Vector3f;
 import com.jme3.renderer.queue.RenderQueue.ShadowMode;
 import com.jme3.scene.Geometry;
 import com.jme3.scene.Node;
+import com.jme3.scene.Spatial.CullHint;
 import com.jme3.scene.shape.Quad;
 import com.jme3.texture.Image;
 import com.jme3.texture.Texture;
 import com.jme3.texture.Texture2D;
 import com.jme3.texture.image.ColorSpace;
 import com.jme3.util.BufferUtils;
+
+import game.Noise;
 
 /**
  * שלולית דם שמתפשטת בהדרגה מתחת לפצוע. במקום להגדיל ריבוע אדום, הצורה כולה כבר
@@ -44,7 +49,7 @@ public class BloodPool {
 		geometry = new Geometry(id + "_Blood", quad);
 		// גבולות עם עובי: ריבוע שטוח לגמרי נכשל בבדיקת "האם הפנס מאיר אותו" של jME
 		// (חרוט מול תיבה בעובי אפס) - ואז בלילה השלולית נשארה שחורה
-		quad.setBound(new com.jme3.bounding.BoundingBox(new com.jme3.math.Vector3f(SIZE / 2f, SIZE / 2f, 0f), SIZE / 2f,
+		quad.setBound(new BoundingBox(new Vector3f(SIZE / 2f, SIZE / 2f, 0f), SIZE / 2f,
 				SIZE / 2f, 0.1f));
 		geometry.setModelBound(quad.getBound());
 		material = new Material(assetManager, "Common/MatDefs/Light/PBRLighting.j3md");
@@ -81,8 +86,8 @@ public class BloodPool {
 		// c * field >= DISCARD  <=>  field >= DISCARD / c
 		float edge = Math.max(0.02f, 1f - shownSpread * 0.98f);
 		material.setColor("BaseColor", new ColorRGBA(1f, 1f, 1f, DISCARD / edge));
-		geometry.setCullHint(shownSpread < 0.01f ? com.jme3.scene.Spatial.CullHint.Always
-				: com.jme3.scene.Spatial.CullHint.Inherit);
+		geometry.setCullHint(shownSpread < 0.01f ? CullHint.Always
+				: CullHint.Inherit);
 	}
 
 	public void remove() {
@@ -102,8 +107,8 @@ public class BloodPool {
 				float d = FastMath.sqrt(u * u + v * v) * 2f; // 0 במרכז, 1 בקצה הריבוע
 				float a = FastMath.atan2(v, u);
 				// אונות: רעש לפי זווית (מחזורי) + קצת רעש מקומי לשוליים משוננים
-				float lobes = Arena.fbm(FastMath.cos(a) * 1.4f + 3f, FastMath.sin(a) * 1.4f + 3f, 3, 77);
-				float edge = Arena.fbm(u * 14f + 9f, v * 14f + 9f, 3, 91);
+				float lobes = Noise.fbm(FastMath.cos(a) * 1.4f + 3f, FastMath.sin(a) * 1.4f + 3f, 3, 77);
+				float edge = Noise.fbm(u * 14f + 9f, v * 14f + 9f, 3, 91);
 				float reach = 0.45f + 0.55f * lobes + (edge - 0.5f) * 0.12f;
 				float field = FastMath.clamp(1f - d / reach, 0f, 1f);
 				// הדם עבה וכהה במרכז, דק ומעט בהיר יותר בשוליים

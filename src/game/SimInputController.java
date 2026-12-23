@@ -78,7 +78,7 @@ public class SimInputController implements ActionListener {
 		Ray ray = new Ray(cam.getLocation(), cam.getDirection());
 		String patientId = patientRegistry.pick(ray);
 
-		if (patientId == null || !patientRegistry.contains(patientId)) {
+		if (patientId == null) {
 			sim.clearPatientDisplay();
 			return;
 		}
