@@ -37,7 +37,7 @@ public final class LearnScreen implements GuiPointer.Target {
 		SCHEME, PROTOCOLS
 	}
 
-	private static final Color CARD = Theme.MENU_PANEL;
+	private static final Color CARD = new Color(20, 24, 18, 251);
 	private static final Color SHADE = new Color(10, 13, 9, 236);
 	/** פיקסלים (בעיצוב) לכל צעד גלגלת. */
 	private static final float WHEEL_STEP = 90f;
