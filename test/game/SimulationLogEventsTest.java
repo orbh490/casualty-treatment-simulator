@@ -3,12 +3,14 @@ package game;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
 import model.AiTreatmentOutcome;
+import model.Patient;
 import network.AiError;
 
 /** היומן המובנה, בלי שינוי בקלט שנשלח ל-AI. */
@@ -46,5 +48,15 @@ class SimulationLogEventsTest {
 				+ "t=5 Alpha triage=RED\n"
 				+ "t=20 Alpha tx=\"חוסם 'עורקים'\" item=חוסם_עורקים bleed_after=controlled stab=no EVACUATED result=\"ok\"\n"
 				+ "t=90 Bravo DIED\n\nFINAL STATE:\n", log.buildDebriefInput(List.of()));
+	}
+
+	@Test
+	void debriefShowsOnlyTriageTheMedicAssigned() {
+		Patient assigned = new Patient("Alpha", 90, "110/70", true, 2, "x");
+		assigned.setManualTriage(1);
+		Patient untouched = new Patient("Bravo", 90, "110/70", true, 2, "x");
+		String[] lines = new SimulationLog().buildDebriefInput(List.of(assigned, untouched)).split("\n");
+		assertTrue(lines[lines.length - 2].contains(" triage=RED "));
+		assertTrue(lines[lines.length - 1].contains(" triage=NOT-ASSIGNED "));
 	}
 }

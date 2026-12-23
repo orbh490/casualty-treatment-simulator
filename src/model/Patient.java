@@ -97,14 +97,18 @@ public class Patient {
 		return toAiLine(true);
 	}
 
+	/**
+	 * withPrev=false הוא שורת המצב הסופי של התחקיר: בלי מה שכבר נעשה, ועם סיווג רק אם
+	 * החובש קבע אותו. הסיווג הפנימי של המשחק היה מיוחס שם לחובש.
+	 */
 	public String toAiLine(boolean withPrev) {
 		String state = evacuated ? "evacuated" : isDead ? "dead" : "alive";
+		String triage = withPrev || triageLocked ? priorityLabel() : "NOT-ASSIGNED";
 		StringBuilder sb = new StringBuilder();
 		sb.append("id=").append(name).append(" injury=\"").append(injuryDescription).append("\" HR=").append(heartRate)
 				.append(" BP=").append(systolicBP).append('/').append(diastolicBP).append(" AVPU=").append(consciousness)
 				.append(" bleeding=").append(isBleeding ? "active" : "no").append(" stabilized=")
-				.append(stabilized).append(" triage=").append(priorityLabel()).append(" state=")
-				.append(state);
+				.append(stabilized).append(" triage=").append(triage).append(" state=").append(state);
 		sb.append(" bleed_type=").append(bleedType(injuryDescription));
 		if (withPrev && aiStatusMessage != null) {
 			String prev = aiStatusMessage.length() > 200 ? aiStatusMessage.substring(0, 200) + "..." : aiStatusMessage;
