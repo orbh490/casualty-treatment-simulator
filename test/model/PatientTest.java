@@ -5,14 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.regex.Pattern;
-
 import org.junit.jupiter.api.Test;
 
-/** בדיקות ללוגיקת ההידרדרות/טריאז' של Patient - ללא רשת ביטחון אוטומטית עד כה. */
+/** בדיקות ללוגיקת ההידרדרות/טריאז' של Patient. */
 class PatientTest {
-
-	private static final Pattern HEBREW_CHARS = Pattern.compile("[\\u0590-\\u05FF]");
 
 	private Patient bleedingPatient(int heartRate, String bp, int triagePriority) {
 		return new Patient("Test", heartRate, bp, true, triagePriority, "test injury");
@@ -49,7 +45,7 @@ class PatientTest {
 		for (int i = 0; i < 12; i++) {
 			p.updateCondition(5); // 120 - 3*12 = 84 < 85
 		}
-		assertTrue(p.getVitalsText().contains("Consciousness: Unconscious"));
+		assertEquals(Consciousness.UNCONSCIOUS, p.getConsciousness());
 	}
 
 	@Test
@@ -123,42 +119,5 @@ class PatientTest {
 		assertTrue(p.isEvacuated());
 		p.updateCondition(5);
 		assertEquals(80, p.getHeartRate()); // no-op בגלל ה-return המוקדם על evacuated
-	}
-
-	@Test
-	void vitalsTextAlwaysAvailableRegardlessOfAiMessage() {
-		Patient p = bleedingPatient(80, "120/80", 2);
-		String beforeAi = p.getVitalsText();
-		p.applyAiOutcome(new AiTreatmentOutcome("some AI narrative", "none", false, false, false));
-		String afterAi = p.getVitalsText();
-		// זו בדיוק ההתנהגות שהייתה שבורה בעבר - getVitalsText לא אמור להיעלם אחרי תגובת AI
-		assertEquals(beforeAi, afterAi);
-		assertTrue(afterAi.contains("HR: 80 bpm"));
-	}
-
-	@Test
-	void statusTextUsesAiMessageOnlyWhenAliveAndNotEvacuated() {
-		Patient p = bleedingPatient(80, "120/80", 2);
-		assertEquals(p.getVitalsText(), p.getStatusText());
-		p.applyAiOutcome(new AiTreatmentOutcome("AI narrative", "none", false, false, false));
-		assertTrue(p.getStatusText().contains("AI narrative"));
-	}
-
-	@Test
-	void vitalsTextNeverContainsHebrew() {
-		// רגרסיה: זה בדיוק הבאג שגרם לטקסט לא להיות מוצג ב-HUD של Lemur/jME (אין
-		// גליפים בעברית בפונט) - הטקסט חייב להיות אנגלית בלבד, בכל מצב (חי/מת/מפונה)
-		Patient alive = bleedingPatient(80, "120/80", 2);
-		assertFalse(HEBREW_CHARS.matcher(alive.getVitalsText()).find());
-
-		Patient dead = bleedingPatient(80, "120/80", 2);
-		for (int i = 0; i < 20; i++) {
-			dead.updateCondition(5);
-		}
-		assertFalse(HEBREW_CHARS.matcher(dead.getVitalsText()).find());
-
-		Patient evacuated = bleedingPatient(80, "120/80", 2);
-		evacuated.applyAiOutcome(new AiTreatmentOutcome("done", "none", false, false, true));
-		assertFalse(HEBREW_CHARS.matcher(evacuated.getVitalsText()).find());
 	}
 }

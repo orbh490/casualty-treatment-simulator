@@ -1,12 +1,12 @@
 package model;
 
-/**
- * מחלקה המייצגת פצוע בזירה, כולל מדדים רפואיים, תקשורת AI, ומנגנון הידרדרות
- * ותמותה.
- */
+import java.util.ArrayList;
+import java.util.List;
+
+/** פצוע אחד: מדדים, הידרדרות ומוות, סיווג, ומה שהחובש וה-AI כבר עשו איתו. */
 public class Patient {
 
-	private String name;
+	private final String name;
 	private int heartRate;
 	private int systolicBP;
 	private int diastolicBP;
@@ -23,10 +23,10 @@ public class Patient {
 	private boolean evacuated = false; // הפצוע פונה מהזירה ע"י החובש
 	// מה החובש כבר עשה לפצוע הזה ומה ה-AI קבע, בשורות קצרות - נשלח בכל קריאת טיפול
 	// כדי שה-AI לא "ישכח" למשל שכבר הונח חוסם
-	private final java.util.List<String> treatmentHistory = new java.util.ArrayList<>();
+	private final List<String> treatmentHistory = new ArrayList<>();
 	private static final int HISTORY_SENT = 8;
 
-	// הבנאי מותאם לקריאה של מנוע התלת-ממד
+	/** bloodPressure בצורת "120/80". */
 	public Patient(String name, int heartRate, String bloodPressure, boolean isBleeding, int triagePriority,
 			String injuryDescription) {
 		this.name = name;
@@ -89,13 +89,6 @@ public class Patient {
 		return evacuated;
 	}
 
-	public String getStatusText() {
-		if (!evacuated && !isDead && aiStatusMessage != null) {
-			return "Patient: " + name + "\nמצב עדכני (AI):\n" + aiStatusMessage;
-		}
-		return getVitalsText();
-	}
-
 	/**
 	 * מצב הפצוע בשורה אחת עם קודים, לקריאות ה-AI (חוסך טוקנים לעומת פסקה).
 	 * prev היא התגובה הקודמת של ה-AI, כדי שהמודל ידע מה כבר נעשה.
@@ -110,7 +103,7 @@ public class Patient {
 		sb.append("id=").append(name).append(" injury=\"").append(injuryDescription).append("\" HR=").append(heartRate)
 				.append(" BP=").append(systolicBP).append('/').append(diastolicBP).append(" AVPU=").append(consciousness)
 				.append(" bleeding=").append(isBleeding ? "active" : "no").append(" stabilized=")
-				.append(stabilized).append(" triage=").append(priorityLabel().split(" ")[0]).append(" state=")
+				.append(stabilized).append(" triage=").append(priorityLabel()).append(" state=")
 				.append(state);
 		sb.append(" bleed_type=").append(bleedType(injuryDescription));
 		if (withPrev && aiStatusMessage != null) {
@@ -169,40 +162,19 @@ public class Patient {
 		return "none";
 	}
 
-	/** מדדים גולמיים בלבד - זמין תמיד, גם אחרי שהתקבלה תגובת AI (בניגוד ל-getStatusText). */
-	public String getVitalsText() {
-		if (evacuated) {
-			return "Patient: " + name + "\n✅ EVACUATED (Triage was: " + priorityLabel() + ")";
-		}
-
-		if (isDead) {
-			return "Patient: " + name + "\n🚨 DEAD-medical falier!";
-		}
-
-		String bleedingStatus = isBleeding ? "CRITICAL: Active Bleed" : "STABLE: Controlled";
-		String priorityStr = priorityLabel();
-
-		return "Patient: " + name + " | Triage: " + priorityStr + "\n" + "Injury: " + injuryDescription + "\n" + "HR: "
-				+ heartRate + " bpm | BP: " + systolicBP + "/" + diastolicBP + "\n" + "Consciousness: " + consciousness
-				+ " | Status: " + bleedingStatus;
-	}
-
 	/** התגובה האחרונה מה-AI, או null אם עדיין לא התקבלה. */
 	public String getAiMessage() {
 		return aiStatusMessage;
 	}
 
 	private String priorityLabel() {
-		return (triagePriority == 1) ? "RED (Urgent)"
+		return (triagePriority == 1) ? "RED"
 				: (triagePriority == 2) ? "YELLOW" : (triagePriority == 3) ? "GREEN" : "BLACK";
 	}
 
+	/** הידרדרות: כל עוד הפצוע מדמם, המדדים מחמירים עד אובדן הכרה ומוות. */
 	public void updateCondition(int secondsElapsed) {
-		if (isDead || evacuated)
-			return;
-
-		// אם ה-AI כבר קבע שהמצב התייצב, נעצור את ההידרדרות
-		if (stabilized) {
+		if (isDead || evacuated || stabilized) {
 			return;
 		}
 
@@ -255,7 +227,6 @@ public class Patient {
 		return isDead;
 	}
 
-	// --- Getters בסיסיים שיכולים לשמש בעתיד ---
 	public int getHeartRate() {
 		return heartRate;
 	}

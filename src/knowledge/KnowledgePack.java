@@ -32,6 +32,8 @@ public final class KnowledgePack {
 	/** שם מודול הוא שם קובץ פשוט. בלי זה "../x" ב-manifest היה שולח ל-AI קובץ מחוץ לתיקייה. */
 	private static final Pattern MODULE_NAME = Pattern.compile("[\\w-]+");
 
+	private static final Pattern DEBRIEF_LINE = Pattern.compile("(?m)^DEBRIEF:.*(\\R|$)");
+
 	/** טקסט התרחיש שנשלח ל-Gemini, ומה שכדאי לדעת עליו. */
 	public record Scenario(String text, int estimatedTokens, List<String> modules, List<String> unmappedInjuries,
 			boolean debriefTrimmed, boolean overBudget) {
@@ -52,7 +54,7 @@ public final class KnowledgePack {
 		this.maxScenarioTokens = maxScenarioTokens;
 	}
 
-	/** חבילה ריקה: המשחק ממשיך כמו קודם, בלי הקשר. */
+	/** חבילה ריקה: המשחק עובד, וה-AI שופט בלי הקשר. */
 	public static KnowledgePack empty(String reason) {
 		return new KnowledgePack(List.of(), Map.of(), Map.of(), List.of(reason), DEFAULT_BUDGET);
 	}
@@ -179,7 +181,7 @@ public final class KnowledgePack {
 		for (String name : names) {
 			String text = modules.get(name);
 			if (dropDebrief) {
-				text = text.replaceAll("(?m)^DEBRIEF:.*(\\R|$)", "");
+				text = DEBRIEF_LINE.matcher(text).replaceAll("");
 			}
 			sb.append(text.strip()).append("\n\n");
 		}

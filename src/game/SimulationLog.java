@@ -2,6 +2,7 @@ package game;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
 import model.AiTreatmentOutcome;
@@ -31,7 +32,7 @@ public class SimulationLog {
 
 	/** האירועים במבנה, לפי סדר הרישום. לקריאה בלבד. */
 	public List<LogEvent> events() {
-		return java.util.Collections.unmodifiableList(events);
+		return Collections.unmodifiableList(events);
 	}
 
 	public void treatment(int t, String patientId, String treatment, AiTreatmentOutcome o) {

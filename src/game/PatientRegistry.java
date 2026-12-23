@@ -316,7 +316,10 @@ public class PatientRegistry {
 		}
 	}
 
-	/** הפצוע הקרוב ביותר שהקרן פוגעת בתיבת הבחירה שלו, או null. */
+	/**
+	 * הפצוע הקרוב ביותר שהקרן פוגעת בתיבת הבחירה שלו, או null. תיבה ולא הגוף עצמו:
+	 * הרשת מונפשת בכרטיס הגרפי, ובשביל המעבד היא עדיין עומדת בתנוחת המנוחה.
+	 */
 	public String pick(Ray ray) {
 		String best = null;
 		float bestDistance = Float.MAX_VALUE;
