@@ -35,6 +35,8 @@ public final class PauseMenu implements GuiPointer.Target {
 		MENU, CONFIRM_MENU, CONFIRM_QUIT
 	}
 
+	/** אטום, כדי שהתווית של הפצוע שבכוונת לא תציץ מאחורי הכפתורים. */
+	private static final Color PANEL = new Color(26, 32, 23);
 	private static final float PAD = 28, ROW = 52, GAP = 10;
 
 	private final Node guiNode;
@@ -169,7 +171,7 @@ public final class PauseMenu implements GuiPointer.Target {
 			boolean menu = view == View.MENU;
 			// לוח האישור נמוך יותר, וממורכז באותו מקום
 			float ph = menu ? height() : (PAD + 80 + ROW * 2 + GAP + PAD) * s, top = (height() - ph) / 2f;
-			Paint.round(g, 0, top, width(), ph, 22 * s, Theme.WINDOW);
+			Paint.round(g, 0, top, width(), ph, 22 * s, PANEL);
 			Paint.roundStroke(g, 0, top, width(), ph, 22 * s, Theme.HAIRLINE, 1f);
 			Paint.text(g, I18n.t(switch (view) {
 			case MENU -> "pause.title";

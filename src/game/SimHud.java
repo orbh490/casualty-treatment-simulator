@@ -664,6 +664,7 @@ public class SimHud {
 				ws[i] = caps[i] + 8 + ui.kit.Text.width(g, keys[i][1]) + 14;
 				total += ws[i];
 			}
+			total += 5; // רווח אחרי המילה האחרונה, כמו לפני המקש הראשון
 			float x = rtl ? 0 : width() - total;
 			Paint.round(g, x, 0, total, 34, 17, Theme.HUD_PANEL);
 			Paint.roundStroke(g, x, 0, total, 34, 17, Theme.HAIRLINE, 1f);
