@@ -30,13 +30,15 @@ while ($fullLine.Length -gt 70) {
 }
 $wrapped.Add($fullLine)
 
-$manifestPath = "manifest.txt"
+# קובץ זמני מחוץ לפרויקט: כתיבה חוזרת ל-manifest.txt בתיקייה נכשלה לפעמים ב-Access denied
+$manifestPath = [IO.Path]::GetTempFileName()
 $manifestLines = @("Manifest-Version: 1.0", "Main-Class: game.MedicalSim3D") + $wrapped + @("", "")
 $manifestLines -join "`r`n" | Out-File -FilePath $manifestPath -Encoding ascii -NoNewline
 
 if (Test-Path MedicalSim3D.jar) { Remove-Item MedicalSim3D.jar }
 & jar cfm MedicalSim3D.jar $manifestPath -C bin_release .
 if ($LASTEXITCODE -ne 0) { throw "jar packaging failed" }
+Remove-Item $manifestPath -ErrorAction SilentlyContinue
 
 Remove-Item -Recurse -Force bin_release
 
