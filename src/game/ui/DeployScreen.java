@@ -1,5 +1,6 @@
 package game.ui;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
@@ -7,6 +8,7 @@ import java.awt.LinearGradientPaint;
 import java.awt.font.TextLayout;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.List;
@@ -25,7 +27,6 @@ import com.jme3.ui.Picture;
 
 import game.Arena;
 import game.DeployStage;
-import game.MainMenuScreen;
 import game.PatientRegistry;
 import i18n.I18n;
 import ui.Theme;
@@ -85,15 +86,10 @@ public class DeployScreen implements GuiPointer.Target {
 	/** מלבן "הטיפ הבא" בקואורדינטות התמונה (y כלפי מטה). */
 	private final Rectangle2D.Float nextRect = new Rectangle2D.Float();
 
-	/** בלי קלט: "הטיפ הבא" לא מוצג. */
-	public DeployScreen(AssetManager assetManager, Node guiNode, int w, int h) {
-		this(assetManager, guiNode, null, w, h);
-	}
-
 	public DeployScreen(AssetManager assetManager, Node guiNode, InputManager input, int w, int h) {
 		this.assetManager = assetManager;
 		this.guiNode = guiNode;
-		this.pointer = input == null ? null : new GuiPointer(input);
+		this.pointer = new GuiPointer(input);
 		this.w = w;
 		this.h = h;
 		this.s = Math.min(w / 1280f, h / 720f);
@@ -137,7 +133,7 @@ public class DeployScreen implements GuiPointer.Target {
 		hasPhoto = false;
 		photoPic.removeFromParent();
 		try {
-			BufferedImage img = ImageIO.read(new File("Models", MainMenuScreen.backgroundFor(arena)));
+			BufferedImage img = ImageIO.read(new File("Models", arena.photo()));
 			if (img != null) {
 				photoPic.setTexture(assetManager, new Texture2D(new AWTLoader().load(img, true)), false);
 				float cover = Math.max(w / (float) img.getWidth(), h / (float) img.getHeight());
@@ -162,9 +158,7 @@ public class DeployScreen implements GuiPointer.Target {
 			nextHover = false;
 			zoom(0f);
 			main.redraw();
-			if (pointer != null) {
-				pointer.add(this);
-			}
+			pointer.add(this);
 		}
 		stage = st;
 		if (!active) {
@@ -180,9 +174,7 @@ public class DeployScreen implements GuiPointer.Target {
 	public void hide() {
 		active = false;
 		root.removeFromParent();
-		if (pointer != null) {
-			pointer.remove(this);
-		}
+		pointer.remove(this);
 	}
 
 	// ---------------------------------------------------------------- זמן
@@ -257,7 +249,7 @@ public class DeployScreen implements GuiPointer.Target {
 	}
 
 	private boolean overNext(float gx, float gy) {
-		return nextRect.width > 0 && nextRect.contains(main.localX(gx), main.localY(gy));
+		return nextRect.contains(main.localX(gx), main.localY(gy));
 	}
 
 	// ---------------------------------------------------------------- טקסט
@@ -305,9 +297,17 @@ public class DeployScreen implements GuiPointer.Target {
 			g.fillRect(0, 0, w, h);
 
 			float l = rtl ? w - 72 * s - 580 * s : 72 * s, r = l + 580 * s;
-			float y = 76 * s;
+			float y = arenaTag(g, l, r, 76 * s);
+			y = heading(g, l, r, y);
+			casualties(g, l, r, y + 32 * s);
+			float bottom = h - 56 * s - bar.height() - 26 * s; // מעל שורת השלב
+			tipCard(g, bottom);
+			nextButton(g, bottom);
+		}
 
-			// תג הזירה
+		/** תג עם שם הזירה. מחזיר איפה הוא נגמר. */
+		private float arenaTag(Graphics2D g, float l, float r, float y) {
+			boolean rtl = I18n.rtl();
 			String arenaTxt = I18n.t("deploy.arena", I18n.t("arena." + arena.name()));
 			Font pf = f(13f);
 			float pillW = 12 * s + 7 * s + 8 * s + advance(g, arenaTxt, pf) + 12 * s, pillH = 28 * s;
@@ -317,19 +317,24 @@ public class DeployScreen implements GuiPointer.Target {
 			Paint.dot(g, dotX, y + pillH / 2, 3.5f * s, Theme.WARN);
 			float tl = rtl ? px + 12 * s : dotX + 3.5f * s + 8 * s, tr = rtl ? dotX - 3.5f * s - 8 * s : px + pillW - 12 * s;
 			Paint.text(g, arenaTxt, pf, Theme.TEXT, tl, tr, y + pillH / 2 + 4.5f * s, -1);
-			y += pillH;
+			return y + pillH;
+		}
 
-			// כותרת ותדריך
+		/** כותרת ותדריך. */
+		private float heading(Graphics2D g, float l, float r, float y) {
+			boolean rtl = I18n.rtl();
 			Font tf = f(Weight.SEMIBOLD, 52f);
 			Paint.text(g, title(), tf, Theme.TEXT, l, r, y + 16 * s + 46 * s, -1);
 			y += 16 * s + 55 * s;
 			String brief = I18n.t("deploy.brief", I18n.casualties(patientCount),
 					I18n.t("arena." + arena.name() + ".desc"));
 			float bl = rtl ? r - 520 * s : l, br = rtl ? r : l + 520 * s;
-			y = Paint.paragraph(g, brief, f(18f), Theme.TEXT_SOFT, bl, br, y + 14 * s, 28 * s);
+			return Paint.paragraph(g, brief, f(18f), Theme.TEXT_SOFT, bl, br, y + 14 * s, 28 * s);
+		}
 
-			// כרטיסי הפצועים: עד שלושה בשורה, עד שתי שורות
-			y += 32 * s;
+		/** כרטיסי הפצועים: עד שלושה בשורה, עד שתי שורות. */
+		private void casualties(Graphics2D g, float l, float r, float y) {
+			boolean rtl = I18n.rtl();
 			List<String> names = PatientRegistry.natoNames();
 			int n = Math.max(1, patientCount);
 			int slots = Math.min(n, 6);
@@ -351,9 +356,10 @@ public class DeployScreen implements GuiPointer.Target {
 					Paint.text(g, I18n.t("deploy.notAssessed"), f(13f), Theme.TEXT_2, il, ir, cy + 56 * s, -1);
 				}
 			}
+		}
 
-			// כרטיס הטיפ (מעל שורת השלב)
-			float bottom = h - 56 * s - bar.height() - 26 * s;
+		private void tipCard(Graphics2D g, float bottom) {
+			boolean rtl = I18n.rtl();
 			float iconW = 32 * s;
 			float cardW = Math.min(640 * s, w - 144 * s - 160 * s);
 			float textL = 18 * s + iconW + 14 * s;
@@ -371,34 +377,32 @@ public class DeployScreen implements GuiPointer.Target {
 			Paint.text(g, I18n.t("deploy.tip", tip, TIPS), f(12f), Theme.WARN, cl, cr, cardY + 14 * s + 13 * s, -1);
 			Paint.paragraph(g, I18n.t("deploy.tip." + tip), tipF, Theme.TEXT, cl, cr, cardY + 14 * s + 21 * s,
 					24 * s);
+		}
 
-			// "הטיפ הבא" בצד הסוף, מיושר לתחתית הכרטיס
-			if (pointer != null) {
-				String next = I18n.t("deploy.next");
-				Font nf = f(13f);
-				float bw = advance(g, next, nf) + 32 * s, bh = 36 * s;
-				float bx = rtl ? 72 * s : w - 72 * s - bw, by = bottom - bh;
-				Paint.round(g, bx, by, bw, bh, bh / 2, new Color(255, 255, 255, nextHover ? 31 : 20));
-				Paint.text(g, next, nf, Theme.TEXT, bx, bx + bw, by + bh / 2 + 4.5f * s, 0);
-				nextRect.setRect(bx, by, bw, bh);
-			} else {
-				nextRect.setRect(0, 0, 0, 0);
-			}
+		/** "הטיפ הבא" בצד הסוף, מיושר לתחתית הכרטיס. */
+		private void nextButton(Graphics2D g, float bottom) {
+			boolean rtl = I18n.rtl();
+			String next = I18n.t("deploy.next");
+			Font nf = f(13f);
+			float bw = advance(g, next, nf) + 32 * s, bh = 36 * s;
+			float bx = rtl ? 72 * s : w - 72 * s - bw, by = bottom - bh;
+			Paint.round(g, bx, by, bw, bh, bh / 2, new Color(255, 255, 255, nextHover ? 31 : 20));
+			Paint.text(g, next, nf, Theme.TEXT, bx, bx + bw, by + bh / 2 + 4.5f * s, 0);
+			nextRect.setRect(bx, by, bw, bh);
 		}
 
 		/** תג טריאז' ריק: מלבן מקווקו קטן. */
 		private void dashedTag(Graphics2D g, float x, float y) {
 			g.setColor(Theme.alpha(Theme.TEXT, 0.4f));
-			g.setStroke(new java.awt.BasicStroke(1.5f * s, java.awt.BasicStroke.CAP_BUTT,
-					java.awt.BasicStroke.JOIN_ROUND, 10f, new float[] { 3 * s, 2.5f * s }, 0f));
-			g.draw(new java.awt.geom.RoundRectangle2D.Float(x, y, 12 * s, 18 * s, 6 * s, 6 * s));
+			g.setStroke(new BasicStroke(1.5f * s, BasicStroke.CAP_BUTT,
+					BasicStroke.JOIN_ROUND, 10f, new float[] { 3 * s, 2.5f * s }, 0f));
+			g.draw(new RoundRectangle2D.Float(x, y, 12 * s, 18 * s, 6 * s, 6 * s));
 		}
 
 		/** סימן קריאה בכתום: קו ונקודה. */
 		private void bang(Graphics2D g, float cx, float cy) {
 			g.setColor(Theme.WARN);
-			g.setStroke(new java.awt.BasicStroke(2f * s, java.awt.BasicStroke.CAP_ROUND,
-					java.awt.BasicStroke.JOIN_ROUND));
+			g.setStroke(Paint.pen(2f * s));
 			Path2D p = new Path2D.Float();
 			p.moveTo(cx, cy - 5 * s);
 			p.lineTo(cx, cy + 1 * s);

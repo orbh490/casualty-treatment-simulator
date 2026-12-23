@@ -2,6 +2,7 @@ package game.ui;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.geom.Rectangle2D;
 
 import com.jme3.asset.AssetManager;
 import com.jme3.input.InputManager;
@@ -77,7 +78,7 @@ public final class PauseMenu implements GuiPointer.Target {
 		}
 		open = true;
 		view = View.MENU;
-		panel.hot.clearHover();
+		panel.clearHover();
 		shade.redraw();
 		panel.redraw();
 		guiNode.attachChild(root);
@@ -101,7 +102,7 @@ public final class PauseMenu implements GuiPointer.Target {
 
 	private void show(View v) {
 		view = v;
-		panel.hot.clearHover();
+		panel.clearHover();
 		panel.redraw();
 	}
 
@@ -109,18 +110,12 @@ public final class PauseMenu implements GuiPointer.Target {
 
 	@Override
 	public void moved(float x, float y) {
-		boolean changed = panel.contains(x, y) ? panel.hot.hover(panel.localX(x), panel.localY(y))
-				: panel.hot.clearHover();
-		if (changed) {
-			panel.redraw();
-		}
+		panel.moved(x, y);
 	}
 
 	@Override
 	public boolean clicked(float x, float y) {
-		if (panel.contains(x, y)) {
-			panel.hot.click(panel.localX(x), panel.localY(y));
-		}
+		panel.clicked(x, y);
 		return true;
 	}
 
@@ -156,23 +151,19 @@ public final class PauseMenu implements GuiPointer.Target {
 		}
 	}
 
-	private final class Panel extends CanvasSprite {
-		final Hotspots hot = new Hotspots();
-
+	private final class Panel extends ClickSprite {
 		Panel(AssetManager a) {
 			super(a, "PausePanel", Math.round(400 * s),
 					Math.round((PAD + 76 + ROW * 4 + GAP * 2 + 25 + PAD) * s));
 		}
 
 		@Override
-		protected void paint(Graphics2D g) {
-			hot.clear();
+		protected void draw(Graphics2D g) {
 			float r = width() - PAD * s, l = PAD * s;
 			boolean menu = view == View.MENU;
 			// לוח האישור נמוך יותר, וממורכז באותו מקום
 			float ph = menu ? height() : (PAD + 80 + ROW * 2 + GAP + PAD) * s, top = (height() - ph) / 2f;
-			Paint.round(g, 0, top, width(), ph, 22 * s, PANEL);
-			Paint.roundStroke(g, 0, top, width(), ph, 22 * s, Theme.HAIRLINE, 1f);
+			Paint.panel(g, 0, top, width(), ph, 22 * s, PANEL);
 			Paint.text(g, I18n.t(switch (view) {
 			case MENU -> "pause.title";
 			case CONFIRM_MENU -> "pause.menu.confirm";
@@ -195,7 +186,7 @@ public final class PauseMenu implements GuiPointer.Target {
 			// קו מפריד: מכאן התרגיל לא נשמר
 			y += (ROW + 12) * s;
 			g.setColor(Theme.HAIRLINE);
-			g.fill(new java.awt.geom.Rectangle2D.Float(l, y, r - l, 1));
+			g.fill(new Rectangle2D.Float(l, y, r - l, 1));
 			y += 13 * s;
 			button(g, "menu", I18n.t("pause.menu"), l, r, y, false, () -> show(View.CONFIRM_MENU));
 			y += (ROW + GAP) * s;

@@ -1,6 +1,7 @@
 package game;
 
 import java.nio.ByteBuffer;
+import java.util.Locale;
 import java.util.Random;
 
 import com.jme3.asset.AssetManager;
@@ -72,6 +73,11 @@ public class Arena {
 			this.shadowIntensity = shadowIntensity;
 			this.stars = stars;
 			this.headlamp = headlamp;
+		}
+
+		/** צילום הזירה (בתוך Models): רקע התפריט ומסך הטעינה, והתמונה הממוזערת. */
+		public String photo() {
+			return "MenuBackground/arena_" + name().toLowerCase(Locale.ROOT) + ".jpg";
 		}
 	}
 

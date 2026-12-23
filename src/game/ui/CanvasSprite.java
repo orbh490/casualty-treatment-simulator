@@ -1,9 +1,13 @@
 package game.ui;
 
+import java.awt.AlphaComposite;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.IntBuffer;
 
 import com.jme3.asset.AssetManager;
 import com.jme3.material.RenderState.BlendMode;
@@ -16,6 +20,8 @@ import com.jme3.texture.image.ColorSpace;
 import com.jme3.ui.Picture;
 import com.jme3.util.BufferUtils;
 
+import ui.kit.Paint;
+
 /**
  * רכיב UI בתוך המשחק שמצויר ב-Java2D לטקסטורה ומוצג כ-Picture בשכבת ה-GUI.
  * כך הטקסט בעברית ובאנגלית, הפינות העגולות והקצוות המוחלקים נראים בדיוק כמו
@@ -26,8 +32,10 @@ public abstract class CanvasSprite {
 
 	private final int width, height;
 	private final BufferedImage canvas;
+	/** הפיקסלים של canvas עצמו, בלי עותק. */
 	private final int[] argb;
 	private final ByteBuffer pixels;
+	private final IntBuffer rgba;
 	private final Image image;
 	private final Picture picture;
 
@@ -35,8 +43,9 @@ public abstract class CanvasSprite {
 		this.width = width;
 		this.height = height;
 		canvas = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-		argb = new int[width * height];
+		argb = ((DataBufferInt) canvas.getRaster().getDataBuffer()).getData();
 		pixels = BufferUtils.createByteBuffer(width * height * 4);
+		rgba = pixels.duplicate().order(ByteOrder.LITTLE_ENDIAN).asIntBuffer();
 		image = new Image(Image.Format.RGBA8, width, height, pixels, ColorSpace.sRGB);
 		Texture2D tex = new Texture2D(image);
 		tex.setMinFilter(Texture.MinFilter.BilinearNoMipMaps);
@@ -111,12 +120,10 @@ public abstract class CanvasSprite {
 	/** מצייר מחדש ומעלה את הטקסטורה. לקרוא רק כשמשהו השתנה. */
 	public final void redraw() {
 		Graphics2D g = canvas.createGraphics();
-		g.setComposite(java.awt.AlphaComposite.Clear);
+		g.setComposite(AlphaComposite.Clear);
 		g.fillRect(0, 0, width, height);
-		g.setComposite(java.awt.AlphaComposite.SrcOver);
-		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-		g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+		g.setComposite(AlphaComposite.SrcOver);
+		Paint.smooth(g);
 		g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
 		g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
 		paint(g);
@@ -126,18 +133,19 @@ public abstract class CanvasSprite {
 
 	protected abstract void paint(Graphics2D g);
 
+	/** מעתיק את התמונה לטקסטורה שורה-שורה: שורה 0 של jME היא השורה התחתונה. */
 	private void upload() {
-		canvas.getRGB(0, 0, width, height, argb, 0, width);
-		pixels.clear();
-		// jME קורא את שורה 0 של הטקסטורה כשורה התחתונה
+		int[] line = new int[width];
+		rgba.clear();
 		for (int row = height - 1; row >= 0; row--) {
-			int base = row * width;
+			int from = row * width;
 			for (int col = 0; col < width; col++) {
-				int p = argb[base + col];
-				pixels.put((byte) (p >> 16)).put((byte) (p >> 8)).put((byte) p).put((byte) (p >>> 24));
+				int p = argb[from + col];
+				// ARGB של Java2D לסדר הבתים R,G,B,A (המספר נכתב מהבית הנמוך)
+				line[col] = p & 0xFF00FF00 | (p & 0xFF) << 16 | (p >> 16) & 0xFF;
 			}
+			rgba.put(line);
 		}
-		pixels.flip();
 		image.setData(0, pixels);
 		image.setUpdateNeeded();
 	}
