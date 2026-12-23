@@ -50,4 +50,9 @@ public final class Text {
 	public static void drawEnd(Graphics2D g, String text, float left, float right, float baseline) {
 		draw(g, text, I18n.rtl() ? left : right - width(g, text), baseline);
 	}
+
+	/** זמן תרגיל: 75 שניות הן 01:15. */
+	public static String clock(int seconds) {
+		return String.format("%02d:%02d", seconds / 60, seconds % 60);
+	}
 }

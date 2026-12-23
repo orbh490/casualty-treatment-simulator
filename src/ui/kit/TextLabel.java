@@ -5,7 +5,6 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.font.FontRenderContext;
 
 import javax.swing.JComponent;
@@ -90,10 +89,7 @@ public class TextLabel extends JComponent {
 
 	@Override
 	protected void paintComponent(Graphics g0) {
-		Graphics2D g = (Graphics2D) g0.create();
-		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-		g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+		Graphics2D g = Paint.begin(g0);
 		g.setColor(getForeground());
 		float y = 0;
 		for (var l : Paint.wrap(text, getFont(), g.getFontRenderContext(), getWidth())) {

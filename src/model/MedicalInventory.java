@@ -1,18 +1,20 @@
 package model;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 
 /**
- * מחלקה המנהלת את מלאי הציוד הרפואי המעודכן בתיק של החובש.
+ * הציוד שנשאר בתיק של החובש. ה-thread של הרשת מוריד פריטים בזמן שהמשחק וחלון התיק
+ * קוראים, ולכן הגישה מסונכרנת וכל קריאה מקבלת עותק.
  */
 public class MedicalInventory {
 
-	private Map<String, Integer> inventory;
+	private final Map<String, Integer> inventory = new HashMap<>();
 
 	public MedicalInventory() {
-		inventory = new HashMap<>();
-
 		// --- 1. תחבושות וציוד חבישה ---
 		inventory.put("תחבושת_אישית", 4);
 		inventory.put("תחבושת_בינונית", 3);
@@ -51,17 +53,18 @@ public class MedicalInventory {
 	}
 
 	/** מפתחות הציוד (יציבים: ה-AI מחזיר אותם בשדה item וה-UI מתרגם אותם), ממוינים. */
-	public static java.util.List<String> itemKeys() {
-		return new java.util.ArrayList<>(new java.util.TreeSet<>(new MedicalInventory().inventory.keySet()));
+	public static List<String> itemKeys() {
+		return new ArrayList<>(new TreeSet<>(new MedicalInventory().inventory.keySet()));
 	}
 
-	/** הכמות ההתחלתית של כל פריט בתיק (לתצוגת "נשאר X מתוך Y"), לקריאה בלבד. */
-	public static java.util.Map<String, Integer> initialCounts() {
-		return java.util.Collections.unmodifiableMap(new MedicalInventory().inventory);
+	/** הכמות ההתחלתית של כל פריט בתיק (לתצוגת "נשאר X מתוך Y"). */
+	public static Map<String, Integer> initialCounts() {
+		return new MedicalInventory().inventory;
 	}
 
 
-	public boolean useItem(String itemKey) {
+	/** מוריד יחידה אחת. מחזיר false אם הפריט אזל או לא קיים. */
+	public synchronized boolean useItem(String itemKey) {
 		int currentCount = inventory.getOrDefault(itemKey, 0);
 		if (currentCount > 0) {
 			inventory.put(itemKey, currentCount - 1);
@@ -70,7 +73,8 @@ public class MedicalInventory {
 		return false;
 	}
 
-	public Map<String, Integer> getAllItems() {
-		return inventory;
+	/** כל הפריטים והכמות שנשארה מכל אחד. */
+	public synchronized Map<String, Integer> getAllItems() {
+		return new HashMap<>(inventory);
 	}
 }

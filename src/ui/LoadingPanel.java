@@ -6,17 +6,18 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.geom.Path2D;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import javax.swing.JComponent;
-
-import ui.kit.Paint;
-import ui.kit.Text;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+
+import i18n.I18n;
+import ui.kit.Paint;
+import ui.kit.Text;
 
 /**
  * רכיב טעינה משותף למסך הפתיחה ולחלון התחקיר: קו א.ק.ג. שנע על המסך ומצייר
@@ -144,12 +145,11 @@ public class LoadingPanel extends JComponent {
 		int w = Math.max(1, getWidth() - 2 * PAD);
 		if (ys.length != w) {
 			ys = new float[w];
-			java.util.Arrays.fill(ys, Float.NaN);
+			Arrays.fill(ys, Float.NaN);
 			head = 0;
 		}
-		double pixels = dt * PX_PER_SEC;
 		int from = (int) head;
-		head += pixels;
+		head += dt * PX_PER_SEC;
 		clock += dt;
 		int to = (int) head;
 		for (int x = from; x <= to; x++) {
@@ -175,14 +175,7 @@ public class LoadingPanel extends JComponent {
 
 	@Override
 	protected void paintComponent(Graphics g0) {
-		Graphics2D g = (Graphics2D) g0.create();
-		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-		g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-		if (isOpaque()) {
-			g.setColor(getBackground());
-			g.fillRect(0, 0, getWidth(), getHeight());
-		}
+		Graphics2D g = Paint.begin(g0);
 		paintTrace(g);
 		paintSteps(g);
 		g.dispose();
@@ -191,8 +184,7 @@ public class LoadingPanel extends JComponent {
 	/** מסך מוניטור כהה ועגול עם רשת עדינה וקו ירוק זוהר. */
 	private void paintTrace(Graphics2D g) {
 		int w = getWidth() - 2 * PAD, top = 6, h = TRACE_H - 12, mid = top + (int) (h * 0.64);
-		Paint.round(g, PAD - 10, top, w + 20, h, 14, MONITOR_BG);
-		Paint.roundStroke(g, PAD - 10, top, w + 20, h, 14, Theme.HAIRLINE, 1f);
+		Paint.panel(g, PAD - 10, top, w + 20, h, 14, MONITOR_BG);
 		g.setColor(GRID);
 		g.setStroke(new BasicStroke(1f));
 		for (int x = PAD + 10; x < PAD + w; x += 22) {
@@ -224,10 +216,10 @@ public class LoadingPanel extends JComponent {
 			}
 		}
 		g.setColor(Theme.alpha(TRACE, 0.18f));
-		g.setStroke(new BasicStroke(6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.setStroke(Paint.pen(6f));
 		g.draw(path);
 		g.setColor(TRACE);
-		g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.setStroke(Paint.pen(2f));
 		g.draw(path);
 		float hv = ys[Math.floorMod(hx, w)];
 		if (!Float.isNaN(hv)) {
@@ -238,7 +230,7 @@ public class LoadingPanel extends JComponent {
 	}
 
 	private void paintSteps(Graphics2D g) {
-		boolean rtl = i18n.I18n.rtl();
+		boolean rtl = I18n.rtl();
 		int l = PAD, r = getWidth() - PAD;
 		int y = TRACE_H + 8;
 		for (Step s : steps) {
@@ -260,7 +252,7 @@ public class LoadingPanel extends JComponent {
 	}
 
 	private void paintMark(Graphics2D g, State state, int cx, int cy) {
-		g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.setStroke(Paint.pen(2f));
 		switch (state) {
 		case PENDING -> {
 			g.setColor(new Color(255, 255, 255, 50));
