@@ -51,6 +51,9 @@ public class MedicalSim3D extends SimpleApplication {
 	private InventoryWindow invWindow;
 	/** true כשמסך הטיפול פתוח: שעון התרגיל וההידרדרות של הפצועים עוצרים. */
 	private boolean clockPaused;
+	/** true כשתפריט ההשהיה (Esc) פתוח. נפרד מ-clockPaused, שמסך הטיפול מדליק ומכבה. */
+	private boolean paused;
+	private game.ui.PauseMenu pauseMenu;
 
 	/** B7: מספר התרגיל הנוכחי. תשובת AI שמגיעה אחרי "תרגיל חדש" שייכת לתרגיל קודם ונזרקת. */
 	private int runId = 0;
@@ -243,6 +246,14 @@ public class MedicalSim3D extends SimpleApplication {
 		if (finished) {
 			return; // התחקיר פתוח: השעון והפצועים עוצרים
 		}
+		if (paused) {
+			// הכול קפוא, כולל ההודעות ב-HUD (כך שתשובת AI שהגיעה בינתיים תיראה אחרי "המשך").
+			// הסמן נבדק בכל פריים, למקרה שהוסתר אחרי מעבר חלון
+			if (!inputManager.isCursorVisible()) {
+				inputManager.setCursorVisible(true);
+			}
+			return;
+		}
 
 		patientRegistry.updateBreathing(tpf);
 		sceneEnvironment.updatePlayerRig(tpf);
@@ -329,6 +340,62 @@ public class MedicalSim3D extends SimpleApplication {
 		return clockPaused;
 	}
 
+	boolean isPaused() {
+		return paused;
+	}
+
+	/** Esc בתרגיל רץ: עוצר הכול, משחרר את העכבר ומציג את תפריט ההשהיה. */
+	void openPauseMenu() {
+		if (paused || finished || patientRegistry == null || isDeploying() || deployScreenUp()) {
+			return;
+		}
+		if (pauseMenu == null) {
+			pauseMenu = new game.ui.PauseMenu(assetManager, guiNode, inputManager, settings.getWidth(),
+					settings.getHeight(), new game.ui.PauseMenu.Actions() {
+						@Override
+						public void resume() {
+							resumeExercise();
+						}
+
+						@Override
+						public void endExercise() {
+							endSimulation();
+						}
+
+						@Override
+						public void mainMenu() {
+							backToMenu();
+						}
+
+						@Override
+						public void quit() {
+							stop();
+						}
+					});
+		}
+		paused = true;
+		flyCam.setEnabled(false);
+		inputManager.setCursorVisible(true);
+		pauseMenu.open();
+	}
+
+	private void resumeExercise() {
+		if (!paused) {
+			return;
+		}
+		closePauseMenu();
+		inputManager.setCursorVisible(false);
+		flyCam.setEnabled(true);
+	}
+
+	/** סוגר את התפריט ומבטל את ההשהיה, בלי להחזיר את השליטה למצלמה. */
+	private void closePauseMenu() {
+		paused = false;
+		if (pauseMenu != null) {
+			pauseMenu.close();
+		}
+	}
+
 	void logTriage(String patientId, int priority) {
 		simulationLog.triage(totalSecondsElapsed, patientId, priority);
 	}
@@ -351,7 +418,11 @@ public class MedicalSim3D extends SimpleApplication {
 		hud.startTreatmentProgress();
 
 		AiTreatmentService.processTreatment(currentPatient, treatment, inventory,
-				(durationSeconds) -> enqueue(() -> hud.setTreatmentTargetDuration(durationSeconds)),
+				(durationSeconds) -> enqueue(() -> {
+					if (run == runId) { // אחרי חזרה לתפריט אין HUD
+						hud.setTreatmentTargetDuration(durationSeconds);
+					}
+				}),
 				(outcome) -> {
 					// החלק הזה מתבצע רק אחרי שה-AI ענה, וחייב לרוץ על התהליך של המנוע הגרפי
 					enqueue(() -> {
@@ -389,6 +460,7 @@ public class MedicalSim3D extends SimpleApplication {
 			return; // כבר הסתיים (למשל F אחרי שכולם פונו)
 		}
 		finished = true;
+		closePauseMenu(); // תשובת AI בזמן השהיה יכולה לסיים את התרגיל
 		String simData = simulationLog.buildDebriefInput(patientRegistry.all());
 
 		List<DebriefInfo.CasualtyResult> casualties = new ArrayList<>();
@@ -428,7 +500,7 @@ public class MedicalSim3D extends SimpleApplication {
 		if (inputController == null) {
 			return;
 		}
-		for (String m : new String[] { "Interact", "Treat", "OpenInventory", "EndSim" }) {
+		for (String m : new String[] { "Interact", "Treat", "OpenInventory", "EndSim", "Pause" }) {
 			if (inputManager.hasMapping(m)) {
 				inputManager.deleteMapping(m);
 			}
@@ -459,6 +531,7 @@ public class MedicalSim3D extends SimpleApplication {
 			deployScreen.hide(); // אם החזרה קרתה באמצע הבנייה
 		}
 		closeInventoryWindow();
+		closePauseMenu();
 		removeGameInput();
 		finished = false;
 		clockPaused = false;
