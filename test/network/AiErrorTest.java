@@ -8,7 +8,7 @@ import java.net.UnknownHostException;
 
 import org.junit.jupiter.api.Test;
 
-/** B6: מיפוי חריגות לקוד שגיאה יציב. */
+/** מיפוי חריגות לקוד שגיאה יציב. */
 class AiErrorTest {
 
 	@Test

@@ -73,7 +73,7 @@ final class DebriefDoc extends JComponent implements Scrollable {
 		return s.replaceAll("[^\\p{L}\\p{N} ]", "").trim();
 	}
 
-	/** מפרק את התחקיר לפרקים לפי הכותרות הקבועות (B2), נקודות ופסקאות. */
+	/** מפרק את התחקיר לפרקים לפי הכותרות הקבועות, נקודות ופסקאות. */
 	static List<Block> ofReport(String text) {
 		List<String> heads = Prompts.debriefHeadings(I18n.lang());
 		String none = norm(Prompts.debriefNoneFound(I18n.lang()));

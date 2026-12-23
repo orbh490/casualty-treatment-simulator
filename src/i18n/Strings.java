@@ -233,7 +233,7 @@ final class Strings {
 		s("debrief.scenario", "{0}, זירת {1}", "{0}, {1} arena");
 		s("debrief.noLog", "אין אירועים ביומן.", "No events in the log.");
 
-		// ---------------------------------------------------------------- שגיאות AI (B6)
+		// ---------------------------------------------------------------- שגיאות AI
 		s("aierr.NO_KEY", "מפתח ה-API לא מוגדר (GEMINI_API_KEY).", "The API key is not set (GEMINI_API_KEY).");
 		s("aierr.NETWORK", "אין חיבור לרשת.", "There is no network connection.");
 		s("aierr.RATE_LIMIT", "הגעתם למכסת הבקשות. נסו שוב בעוד דקה.", "The request quota is used up. Try again in a minute.");

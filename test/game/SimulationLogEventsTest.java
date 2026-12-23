@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import model.AiTreatmentOutcome;
 import network.AiError;
 
-/** B3: היומן המובנה, בלי שינוי בקלט שנשלח ל-AI. */
+/** היומן המובנה, בלי שינוי בקלט שנשלח ל-AI. */
 class SimulationLogEventsTest {
 
 	@Test

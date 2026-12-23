@@ -216,7 +216,7 @@ public class DebriefWindow extends JFrame {
 		});
 	}
 
-	/** כשל לפי סוג (B6): הודעה מתורגמת, ניסיון חוזר, וציר זמן קריא של התרגיל. */
+	/** כשל לפי סוג: הודעה מתורגמת, ניסיון חוזר, וציר זמן קריא של התרגיל. */
 	public void showError(AiError error, String rawLog, Runnable retry) {
 		SwingUtilities.invokeLater(() -> {
 			loading.setBeating(false);

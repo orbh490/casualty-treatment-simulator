@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import i18n.Lang;
 
-/** B1/B2: שפת התשובות וכותרות התחקיר. */
+/** שפת התשובות וכותרות התחקיר. */
 class AiLanguageTest {
 
 	@AfterEach

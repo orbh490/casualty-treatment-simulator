@@ -43,7 +43,7 @@ public final class Prompts {
 			+ "action should feel compared to others (a tourniquet is quick, a longer procedure gets more).\n"
 			+ "רשימת הציוד: " + String.join(", ", ITEM_NAMES);
 
-	/** B1: הוראת השפה של message, בסוף ההקשר (אחרי המודולים) כדי שתגבר. */
+	/** הוראת השפה של message, בסוף ההקשר (אחרי המודולים) כדי שתגבר. */
 	static String messageLanguageRule(Lang lang) {
 		return lang == Lang.HE
 				? "MESSAGE LANGUAGE: Hebrew only. Not a single English word, letter or abbreviation in message. "
@@ -96,7 +96,7 @@ public final class Prompts {
 		return o;
 	}
 
-	/** B2: ארבע הכותרות הקבועות של התחקיר, לפי הסדר. ה-UI מפרק את הדוח לפיהן. */
+	/** ארבע הכותרות הקבועות של התחקיר, לפי הסדר. ה-UI מפרק את הדוח לפיהן. */
 	public static List<String> debriefHeadings(Lang lang) {
 		return lang == Lang.HE
 				? List.of("נקודות לשימור", "נקודות לשיפור", "טריאז' וסדר פינוי", "טעויות קריטיות מול הפרוטוקול")
