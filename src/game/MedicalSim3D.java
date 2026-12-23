@@ -19,6 +19,7 @@ import ui.DebriefInfo;
 import ui.DebriefWindow;
 import ui.StartupWindow;
 import ui.InventoryWindow;
+import javax.swing.SwingUtilities;
 
 /**
  * מנוע המשחק התלת-ממדי של הסימולטור. מציג זירה תלת-ממדית עם פצועים ומצלמת בגובה
@@ -46,6 +47,8 @@ public class MedicalSim3D extends SimpleApplication {
 	private Arena.Preset exerciseArena;
 	/** true אחרי סיום התרגיל: הזירה קפואה מאחורי חלון התחקיר עד "תרגיל חדש". */
 	private boolean finished;
+	/** חלון התיק הפתוח, אם יש. נגיש רק מה-thread של Swing. */
+	private InventoryWindow invWindow;
 	/** true כשמסך הטיפול פתוח: שעון התרגיל וההידרדרות של הפצועים עוצרים. */
 	private boolean clockPaused;
 
@@ -272,10 +275,49 @@ public class MedicalSim3D extends SimpleApplication {
 		}
 	}
 
+	/**
+	 * נבנה ומוצג על ה-thread של Swing: אם נבנה על ה-thread של jME הוא לא מקבל פוקוס
+	 * פנימי ו-Esc לא סוגר אותו. לחיצה נוספת על I מביאה לחזית את החלון הפתוח.
+	 */
 	void openInventoryWindow() {
-		InventoryWindow invWindow = new InventoryWindow(inventory);
-		invWindow.setLocationRelativeTo(null);
-		invWindow.setVisible(true);
+		MedicalInventory inv = inventory;
+		SwingUtilities.invokeLater(() -> {
+			if (invWindow != null && invWindow.isDisplayable()) {
+				invWindow.toFront();
+				invWindow.requestFocus();
+				return;
+			}
+			InventoryWindow w = new InventoryWindow(inv);
+			w.setLocationRelativeTo(null);
+			w.setVisible(true);
+			w.toFront();
+			w.requestFocus();
+			invWindow = w;
+		});
+	}
+
+	/** סוגר את חלון התיק אם פתוח (חזרה לתפריט). */
+	private void closeInventoryWindow() {
+		SwingUtilities.invokeLater(() -> {
+			if (invWindow != null) {
+				invWindow.dispose();
+				invWindow = null;
+			}
+		});
+	}
+
+	/**
+	 * סגירת חלון המשחק: גם חלונות Swing שנשארו פתוחים (תיק, טיפול, תחקיר) נסגרים,
+	 * אחרת הם משאירים את התהליך חי ברקע.
+	 */
+	@Override
+	public void destroy() {
+		SwingUtilities.invokeLater(() -> {
+			for (java.awt.Window w : java.awt.Window.getWindows()) {
+				w.dispose();
+			}
+		});
+		super.destroy();
 	}
 
 	/** עוצר/ממשיך את שעון התרגיל (והידרדרות הפצועים, שנגזרת ממנו). נקרא על התהליך של המנוע. */
@@ -416,6 +458,7 @@ public class MedicalSim3D extends SimpleApplication {
 		if (deployScreen != null) {
 			deployScreen.hide(); // אם החזרה קרתה באמצע הבנייה
 		}
+		closeInventoryWindow();
 		removeGameInput();
 		finished = false;
 		clockPaused = false;
