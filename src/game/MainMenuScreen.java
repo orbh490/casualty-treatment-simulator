@@ -294,7 +294,7 @@ public class MainMenuScreen implements GuiPointer.Target {
 		protected void paint(Graphics2D g) {
 			hot.clear();
 			int w = width(), h = height();
-			Paint.round(g, 0, 0, w, h, 20, new Color(20, 24, 18, 220));
+			Paint.round(g, 0, 0, w, h, 20, Theme.MENU_PANEL);
 			Paint.roundStroke(g, 0, 0, w, h, 20, Theme.HAIRLINE, 1f);
 			boolean rtl = I18n.rtl();
 			float l = PAD, r = w - PAD;
@@ -385,7 +385,7 @@ public class MainMenuScreen implements GuiPointer.Target {
 		}
 
 		private void label(Graphics2D g, String s, float l, float r, float y) {
-			Paint.text(g, s, Theme.font(13f), Theme.TEXT_MUTED, l, r, y, -1);
+			Paint.text(g, s, Theme.font(13f), Theme.TEXT_2, l, r, y, -1);
 		}
 
 		private void option(Graphics2D g, Scenario s, String name, String detail, float l, float r, float y) {
@@ -499,10 +499,10 @@ public class MainMenuScreen implements GuiPointer.Target {
 		@Override
 		protected void paint(Graphics2D g) {
 			int w = width(), h = height();
-			Paint.round(g, 0, 0, w, h, 16, new Color(20, 24, 18, 204));
+			Paint.round(g, 0, 0, w, h, 16, Theme.MENU_PANEL);
 			Paint.roundStroke(g, 0, 0, w, h, 16, Theme.HAIRLINE, 1f);
 			float l = 18, r = w - 18;
-			Paint.text(g, I18n.t("menu.keys"), Theme.font(13f), Theme.TEXT_MUTED, l, r, 30, -1);
+			Paint.text(g, I18n.t("menu.keys"), Theme.font(13f), Theme.TEXT_2, l, r, 30, -1);
 			String[][] rows = { { "W", "A", "S", "D", I18n.t("menu.key.move") },
 					{ I18n.t("menu.key.lmb"), I18n.t("menu.key.vitals") }, { I18n.t("menu.key.rmb"), I18n.t("menu.key.treat") },
 					{ "I", I18n.t("menu.key.kit") }, { "F", I18n.t("menu.key.end") } };
@@ -550,9 +550,9 @@ public class MainMenuScreen implements GuiPointer.Target {
 		protected void paint(Graphics2D g) {
 			hot.clear();
 			int w = width(), h = height();
-			Paint.round(g, 0, 0, w, h, 16, new Color(20, 24, 18, 204));
+			Paint.round(g, 0, 0, w, h, 16, Theme.MENU_PANEL);
 			Paint.roundStroke(g, 0, 0, w, h, 16, Theme.HAIRLINE, 1f);
-			Paint.text(g, I18n.t("menu.learn"), Theme.font(13f), Theme.TEXT_MUTED, 18, w - 18, 30, -1);
+			Paint.text(g, I18n.t("menu.learn"), Theme.font(13f), Theme.TEXT_2, 18, w - 18, 30, -1);
 			row(g, LearnScreen.Tab.SCHEME, "menu.learn.scheme", 44);
 			row(g, LearnScreen.Tab.PROTOCOLS, "menu.learn.protocols", 44 + 62 + 8);
 		}
@@ -571,7 +571,7 @@ public class MainMenuScreen implements GuiPointer.Target {
 			}
 			float tl = rtl ? l + 30 : ix + 46, tr = rtl ? ix - 12 : r - 30;
 			Paint.text(g, I18n.t(key), Theme.font(Weight.MEDIUM, 16f), Theme.TEXT, tl, tr, y + 28, -1);
-			Paint.text(g, I18n.t(key + ".desc"), Theme.font(12.5f), Theme.TEXT_2, tl, tr, y + 47, -1);
+			Paint.text(g, I18n.t(key + ".desc"), Theme.font(13f), Theme.TEXT_SOFT, tl, tr, y + 47, -1);
 			// חץ בצד הסוף: הכפתור פותח מסך
 			float cx = rtl ? l + 16 : r - 16, d = rtl ? -2.5f : 2.5f;
 			Path2D p = new Path2D.Float();

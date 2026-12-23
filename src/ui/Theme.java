@@ -24,6 +24,11 @@ public final class Theme {
 	/** משטח של חלון: כמעט אטום, כדי שהרקע ירגיש מאחור בלי לפגוע בקריאות. */
 	public static final Color WINDOW = new Color(22, 27, 20, 247);
 	public static final Color HUD_PANEL = new Color(18, 22, 16, 228);
+	/**
+	 * לוח של התפריט ומסכי הלימוד. המנוע מערבב שקיפות במרחב ליניארי, ולכן לוח כהה נראה
+	 * במשחק שקוף הרבה יותר מאשר ב-Swing (אלפא 204 משאיר כמעט חצי מבהירות הרקע).
+	 */
+	public static final Color MENU_PANEL = new Color(20, 24, 18, 251);
 	public static final Color FILL_SOFT = new Color(255, 255, 255, 10);
 	public static final Color FILL = new Color(255, 255, 255, 15);
 	public static final Color FILL_HOVER = new Color(255, 255, 255, 26);
