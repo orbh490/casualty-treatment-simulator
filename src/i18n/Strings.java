@@ -93,6 +93,30 @@ final class Strings {
 		s("arena.DUSK.desc", "שמש נמוכה, צללים ארוכים ואובך חם.", "Low sun, long shadows, warm haze.");
 		s("arena.NIGHT.desc", "חושך. פנס הראש האדום מאיר רק מקרוב.", "Dark. Your red headlamp lights only what is close.");
 
+		// ---------------------------------------------------------------- לימוד
+		s("menu.learn", "לימוד", "Learn");
+		s("menu.learn.scheme", "סכמת הטיפול", "Treatment scheme");
+		s("menu.learn.scheme.desc", "שלב אחר שלב, עד הפינוי", "Step by step, to evacuation");
+		s("menu.learn.protocols", "פציעות נפוצות", "Common injuries");
+		s("menu.learn.protocols.desc", "פרוטוקולי טראומה צה״ליים", "IDF trauma protocols");
+		s("learn.back", "חזרה לתפריט", "Back to menu");
+		s("learn.tab.SCHEME", "סכמת הטיפול", "Treatment scheme");
+		s("learn.tab.PROTOCOLS", "פציעות נפוצות", "Common injuries");
+		s("learn.prev", "הקודם: {0}", "Previous: {0}");
+		s("learn.next", "הבא: {0}", "Next: {0}");
+		s("learn.kind.KEY", "חשוב לזכור", "Remember");
+		s("learn.kind.SIGNS", "סימנים", "Signs");
+		s("learn.kind.STEPS", "מה עושים", "What to do");
+		s("learn.kind.NEVER", "מה אסור", "Never");
+		s("learn.kind.SENIOR", "מטפל בכיר בלבד", "Senior provider only");
+		s("learn.kind.LIST", "פרטים", "Details");
+		s("learn.source.idf", "מקור: צה״ל", "Source: IDF");
+		s("learn.source.mda", "מקור: מד״א", "Source: MDA");
+		s("learn.source.both", "מקור: צה״ל ומד״א", "Source: IDF and MDA");
+		s("learn.empty", "חומר הלימוד לא נמצא", "Learning material not found");
+		s("learn.empty.how", "העתיקו את קובצי הלימוד לתיקיית הפרוטוקולים, ופתחו את המסך שוב.",
+				"Copy the learning files into the protocols folder, then open this screen again.");
+
 		// ---------------------------------------------------------------- טעינה לזירה
 		s("deploy.arena", "זירת {0}", "{0} arena");
 		s("deploy.title.mci", "אר״ן: {0}", "Mass casualty: {0}");

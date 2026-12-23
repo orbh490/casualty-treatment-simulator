@@ -31,7 +31,7 @@ The whole interface is available in **Hebrew or English**, chosen by the user in
 ## How an exercise works
 
 1. **Startup** – a startup window loads the treatment knowledge pack and checks the Gemini connection, step by step. If there is no key or no connection it explains why and lets you continue without AI.
-2. **Main menu** – choose a scenario (MCI with 3 casualties, single casualty, or a custom count of 1–12), an arena (day, dusk or night) and the language. The menu background previews the selected arena, and Start is enabled only after a scenario is chosen.
+2. **Main menu** – choose a scenario (MCI with 3 casualties, single casualty, or a custom count of 1–12), an arena (day, dusk or night) and the language. The menu background previews the selected arena, and Start is enabled only after a scenario is chosen. Two **Learn** buttons open study screens: the treatment scheme stage by stage, and protocols for common trauma injuries (signs, steps, what never to do).
 3. **Loading into the arena** – a full-screen briefing: the arena photo with a slow zoom, the scenario title and brief, a card for every casualty, a tip (with a "Next tip" button) and the build stage with a progress bar. It stays up for at least 7 seconds so it can be read, and never longer than the build itself; the exercise clock starts only when it closes.
 4. **The arena** – an open desert generated entirely in code: procedural sky, textured ground, rocks and hills on the horizon, sun shadows and distance fog. Each arena has its own lighting:
    - **Day** – midday sun over open desert.
@@ -83,6 +83,7 @@ src/
       GuiPointer        Mouse and keyboard input for in-game UI
       Hotspots          Clickable areas, rebuilt at paint time
       DeployScreen      The loading screen between the menu and the arena
+      LearnScreen       Study screens: the treatment scheme and common trauma injuries
   i18n/      Hebrew and English text
     I18n, Strings, Lang, Settings (remembers the chosen language)
   model/     Medical logic
@@ -96,6 +97,7 @@ src/
     TokenMeter          Logs token usage of every Gemini call
   knowledge/ Treatment knowledge pack
     KnowledgePack       Loads Protocols/knowledge (local only) and picks the modules for a scenario
+    LearnPack           Loads the study screens' text from Protocols/learn (local only)
   ui/        Swing windows
     Theme               Colors, radii and fonts shared by the whole interface
     kit/                Rounded panels, buttons, segmented toggle, window shell, text helpers
@@ -127,7 +129,7 @@ You can also import the project into Eclipse (`.project` and `.classpath` are in
 
 - Performance: on an integrated GPU (Intel Iris Xe) the simulator runs at about 100 FPS with 12 casualties and about 190 FPS with 3.
 - This is a learning tool, not a substitute for certified medical training.
-- The medical protocol reference files and the treatment knowledge pack (`Protocols/knowledge/`) are kept out of this repository on purpose. Without them the simulator still runs, and the AI judges treatments by general knowledge instead of the protocol modules.
+- The medical protocol reference files the treatment knowledge pack (`Protocols/knowledge/`) and the study text (`Protocols/learn/`) are kept out of this repository on purpose. Without them the simulator still runs, and the AI judges treatments by general knowledge instead of the protocol modules, and the study screens say that their material is missing.
 - The AI uses the Gemini free tier, which limits requests per minute and per day. Token usage of every call is printed to the console (`[TOKENS]`).
 
 ## License
